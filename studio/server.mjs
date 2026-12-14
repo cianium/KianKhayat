@@ -105,6 +105,7 @@ export function createStudio(config,store){
     }catch(error){return plain(res,error.message==='Revision conflict'?409:400,'Upload rejected')}finally{uploadBusy=false}
    }
    if(get&&path==='/')return send(res,200,view.dashboard(store.list(),session,store.catalog.list(),store.catalog.mediaList()));
+   if(get&&path==='/portfolio'){let current;try{current=store.portfolio.current()}catch{}return send(res,200,view.portfolioPage(current,store.portfolio.list(),session,url.searchParams.get('approved')))}
    if(get&&path==='/inventory')return send(res,200,view.inventory(store.catalog.list(),store.catalog.mediaList(),session));
    if(get&&path==='/media')return send(res,200,view.mediaPage(store.catalog.mediaList(),session));
    if(get&&path==='/profile')return send(res,200,view.profilePage(store.catalog.get('profile','owner'),session,{saved:url.searchParams.get('saved')==='1'}));
@@ -284,6 +285,11 @@ export function createStudio(config,store){
      }catch(error){
       return send(res,error.message==='Revision conflict'?409:400,view.projectEditor(project,session,{error:error.message==='Revision conflict'?'نسخه جدیدتری وجود دارد یا شناسه تکراری است. صفحه را بررسی کن.':'اطلاعات یا عملیات معتبر نیست.',input:action==='save'?Object.fromEntries(form):null}));
      }
+    }
+    if(path==='/portfolio'){
+     if(form.get('confirm')!=='1')return plain(res,400,'Explicit approval required');
+     try{const id=store.portfolio.approve(form.get('digest'),session.subject);return redirect(res,'/portfolio?approved='+id)}
+     catch{return plain(res,409,'Content changed or import incomplete; review again')}
     }
     if(path==='/profile'){
      const old=store.catalog.get('profile','owner');

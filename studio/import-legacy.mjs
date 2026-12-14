@@ -27,15 +27,7 @@ export function collectLegacy(root){
  for(const [source,kind,key] of [['src/data/skills.json','skills','skills'],['src/data/translations.json','siteTranslations','translations']]){
   const raw=read(source);records.push({kind,key,source,raw,data:JSON.parse(raw.toString('utf8'))});
  }
- const home=read('src/pages/index.astro').toString('utf8');
- const translations=records.find(x=>x.kind==='siteTranslations').data;
- const bio=home.match(/<p class="hero-bio">\s*([\s\S]*?)\s*<\/p>/)?.[1];
- const focus=home.match(/<div class="hero-location">\s*<span><\/span>\s*([\s\S]*?)\s*<\/div>/)?.[1]?.replaceAll('&amp;','&');
- const location=home.match(/<div class="hero-eyebrow">\s*<span>[^<]*<\/span>\s*([\s\S]*?)\s*<\/div>/)?.[1];
- if(!bio||!focus||!location)throw Error('Legacy hero markup changed; review migration');
- const localize=value=>({en:value,de:translations.de?.[value]??value,fa:translations.fa?.[value]??value});
- const socials=Object.fromEntries([...home.matchAll(/<a aria-label="([^"]+)" class="social-btn" href="([^"]+)"/g)].map(m=>[m[1],m[2].replaceAll('&amp;','&')]));
- const data={names:{en:'Kian Khayat',de:'Kian Khayat',fa:'کیان خیاط'},bio:localize(bio),focus:localize(focus),location:localize(location),socials,portraits:{light:'src/assets/originals/15793.jpg',dark:'src/assets/originals/123.png',original:'src/assets/originals/photo.jpg'},resume:'public/Kian-Khayat-CV.pdf'};
+ const data=JSON.parse(read('src/data/legacy-profile.json').toString('utf8'));
  records.push({kind:'profile',key:'owner',source:'derived/profile-v1',raw:Buffer.from(JSON.stringify(data)),data});
  const paths=[...walk('public/media'),...walk('src/assets/originals'),'public/photo.jpg','public/Kian-Khayat-CV.pdf'];
  for(const source of paths){if(source.endsWith('/.gitkeep'))continue;const mime=types[extname(source).toLowerCase()];if(!mime)throw Error('Unexpected media: '+source);media.push({source,mime,bytes:read(source,MAX_MEDIA)})}

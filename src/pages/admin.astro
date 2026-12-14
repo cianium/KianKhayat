@@ -1,6 +1,9 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import {admin} from '../data/admin';
+import {studioPublic} from '../data/studio-public';
+import {siteLanguage} from '../data/sites';
+const studioLabels={en:['Open Kian Studio','Only the authorized Google account may sign in.','Approve a content release, then build and deploy it to the VPS.'],de:['Kian Studio öffnen','Nur das berechtigte Google-Konto darf sich anmelden.','Inhalte freigeben, erstellen und auf dem VPS veröffentlichen.'],fa:['ورود به Kian Studio','ورود فقط با حساب گوگل مجاز مالک سایت.','نسخه محتوا را تأیید کن و پس از ساخت، روی سرور منتشر کن.']}[siteLanguage];
 ---
 <Layout page="admin" title={admin.title} description={admin.intro}>
   <main class="page active" id="page-admin" data-no-translate>
@@ -8,11 +11,11 @@ import {admin} from '../data/admin';
       <a class="project-link" href="/">{admin.back}</a>
       <header><h1>{admin.title}</h1><p>{admin.intro}</p></header>
       <section class="admin-entry" aria-label={admin.title}>
-        <a class="btn btn-primary" href="https://app.pagescms.org/" rel="noopener noreferrer">{admin.login} <span aria-hidden="true">↗</span></a>
-        <p>{admin.note}</p>
+        <a class="btn btn-primary" href={studioPublic.active?"https://manage.kiankhayat.me/":"https://app.pagescms.org/"} rel="noopener noreferrer">{studioPublic.active?studioLabels[0]:admin.login} <span aria-hidden="true">↗</span></a>
+        <p>{studioPublic.active?studioLabels[1]:admin.note}</p>
         <ul>{admin.groups.map(group=><li>{group}</li>)}</ul>
       </section>
-      <section class="admin-setup"><h2>{admin.setup}</h2><ol>{admin.steps.map(step=><li>{step}</li>)}</ol><p>{admin.publishing}</p></section>
+      <section class="admin-setup">{studioPublic.active?<p>{studioLabels[2]}</p>:<><h2>{admin.setup}</h2><ol>{admin.steps.map(step=><li>{step}</li>)}</ol><p>{admin.publishing}</p></>}</section>
     </div>
   </main>
   <style>

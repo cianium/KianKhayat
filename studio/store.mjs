@@ -2,6 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {hash,token} from './core.mjs';
 import {initCatalog} from './catalog.mjs';
 import {initArticles} from './articles.mjs';
+import {initPortfolio} from './portfolio.mjs';
 export function openStore(path){
  const db=new DatabaseSync(path);
  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;');
@@ -9,6 +10,7 @@ export function openStore(path){
  const catalog=initCatalog(db),articles=initArticles(db);
  return {
   catalog,
+  portfolio:initPortfolio(db,catalog,articles),
   close:()=>db.close(),
   owner:()=>db.prepare('SELECT subject FROM owner WHERE id=1').get()?.subject,
   pin:sub=>{db.prepare('INSERT OR IGNORE INTO owner VALUES(1,?)').run(sub);return db.prepare('SELECT subject FROM owner WHERE id=1').get()?.subject===sub},

@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import sharp from 'sharp';
+import {openStore} from './store.mjs';
+import {migrateLegacy} from './import-legacy.mjs';
+import {exportPortfolio,readBundle,applyBundle} from './portfolio-export.mjs';
+const source=fileURLToPath(new URL('../',import.meta.url));
+test('approval is immutable, idempotent and excludes archived items, private articles and shadowed Featured',async()=>{
+ const store=openStore(':memory:'),tmp=mkdtempSync(join(tmpdir(),'portfolio-test-'));
+ try{
+  migrateLegacy(source,store);
+  const old=store.portfolio.current(),id=store.portfolio.approve(old.digest,'owner');
+  assert.equal(store.portfolio.approve(old.digest,'owner'),id);
+  const profile=store.catalog.get('profile','owner');
+  store.catalog.save('profile','owner',{...profile.data,bio:{...profile.data.bio,en:'Approved profile text'}},'draft',profile.revision,'owner');
+  const project=store.catalog.get('project','nightwalker-hub');
+  store.catalog.save('project','nightwalker-hub',project.data,'archived',project.revision,'owner');
+  store.save({language:'en',slug:'private-entry',title:'Private entry',summary:'Secret summary',body:'PRIVATE_BODY',status:'draft'});
+  store.save({language:'en',slug:'public-entry',title:'Public entry',summary:'Public summary',body:'PUBLIC_BODY',status:'published'});
+  assert.throws(()=>store.portfolio.approve(old.digest,'owner'),/Content changed/);
+  const current=store.portfolio.current(),next=store.portfolio.approve(current.digest,'owner');
+  assert.notEqual(id,next);
+  assert.equal(store.portfolio.get(id).payload.projects.length,3);
+  assert.equal(current.payload.projects.length,2);
+  assert.ok(!current.payload.featured.some(r=>r.key==='nightwalker-hub'||r.data.url==='/work/nightwalker-hub/'));
+  assert.equal(current.payload.posts.length,1);assert.equal(current.payload.posts[0].slug,'public-entry');
+  const path=join(tmp,'bundle');await exportPortfolio(store,next,path);
+  const bundle=readBundle(path);
+  const publicJson=JSON.parse(readFileSync(join(path,'src/data/studio-public.json'),'utf8'));
+  assert.equal(publicJson.profile.bio.en,'Approved profile text');
+  assert.equal(publicJson.articles.length,1);
+  assert.ok(!JSON.stringify(publicJson).includes('PRIVATE_BODY'));
+  assert.ok(!JSON.stringify(publicJson).includes('PUBLIC_BODY'));
+  assert.ok(!JSON.stringify(publicJson).includes('Secret summary'));
+  assert.ok(!bundle.files.some(f=>f.path.includes('nightwalker-hub')));
+  assert.ok(!bundle.files.some(f=>f.path.includes('sqlite')||f.path.includes('sessions')));
+  const target=join(path,'src/data/studio-public.json');writeFileSync(target,'{}');
+  assert.throws(()=>readBundle(path),/checksum/);
+ }finally{store.close();rmSync(tmp,{recursive:true,force:true})}
+});
+test('approved uploads are exported by content hash, new PDF blocks build without scanner',async()=>{
+ const store=openStore(':memory:'),tmp=mkdtempSync(join(tmpdir(),'portfolio-media-'));
+ try{
+  migrateLegacy(source,store);
+  const bytes=await sharp({create:{width:24,height:24,channels:3,background:'#557755'}}).webp().toBuffer();
+  const profile=store.catalog.get('profile','owner');
+  store.catalog.replaceProfileMedia('light',bytes,profile.revision,'owner');
+  const p=store.catalog.get('profile','owner');
+  const cv=store.catalog.mediaBySource('public/Kian-Khayat-CV.pdf');
+  store.catalog.replaceProfileMedia('resume',Buffer.from(cv.bytes),p.revision,'owner');
+  const project=store.catalog.get('project','personal-hq');store.catalog.replaceProjectCover(project.key,bytes,project.revision,'owner');
+  const cert=store.catalog.get('certificate','goethe-zertifikat-a2');store.catalog.replaceCertificateMedia(cert.key,'image',bytes,cert.revision,'owner');
+  const id=store.portfolio.approve(store.portfolio.current().digest,'owner'),bundleDir=join(tmp,'bundle');
+  await exportPortfolio(store,id,bundleDir);
+  const bundle=readBundle(bundleDir);
+  assert.deepEqual(bundle.pdfs,['public/Kian-Khayat-CV.pdf']);
+  assert.ok(bundle.files.some(f=>f.path==='src/assets/originals/15793.jpg'));
+  assert.ok(bundle.files.some(f=>f.path==='src/assets/originals/photo.jpg'));
+  const workspace=join(tmp,'workspace');mkdirSync(workspace);
+  for(const name of ['projects','certificates','featured'])mkdirSync(join(workspace,'src/content',name),{recursive:true});
+  writeFileSync(join(workspace,'astro.config.mjs'),'');writeFileSync(join(workspace,'package-lock.json'),'{}');
+  writeFileSync(join(workspace,'src/content/projects/archived.json'),'{}');
+  assert.throws(()=>applyBundle(bundleDir,workspace),/malware scanning/);
+  assert.ok(existsSync(join(workspace,'src/content/projects/archived.json')));
+  assert.throws(()=>applyBundle(bundleDir,workspace,{scanPdf:()=>{throw Error('Scanner failed')}}),/Scanner failed/);
+  assert.ok(existsSync(join(workspace,'src/content/projects/archived.json')));
+  let scanned=0;applyBundle(bundleDir,workspace,{scanPdf:()=>{scanned++}});assert.equal(scanned,1);
+  assert.ok(!existsSync(join(workspace,'src/content/projects/archived.json')));
+  const published=JSON.parse(readFileSync(join(workspace,'src/content/projects/personal-hq.json'),'utf8'));
+  assert.match(published.thumbnail,/^\/media\/projects\/[a-f0-9]{64}\.webp$/);
+  assert.ok(existsSync(join(workspace,'public',published.thumbnail.slice(1))));
+ }finally{store.close();rmSync(tmp,{recursive:true,force:true})}
+});

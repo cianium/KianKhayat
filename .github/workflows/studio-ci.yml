@@ -5,6 +5,7 @@ on:
       - 'studio/**'
       - 'src/**'
       - 'public/**'
+      - 'scripts/**'
       - 'package*.json'
       - '.dockerignore'
       - '.github/workflows/studio-ci.yml'
@@ -13,6 +14,7 @@ on:
       - 'studio/**'
       - 'src/**'
       - 'public/**'
+      - 'scripts/**'
       - 'package*.json'
       - '.dockerignore'
       - '.github/workflows/studio-ci.yml'
@@ -34,6 +36,19 @@ jobs:
       - run: docker build -t studio-ci -f studio/Dockerfile .
       - run: npx playwright install --with-deps chromium
       - run: node studio/browser-check.mjs
+      - name: Build approved snapshot in isolated workspace
+        run: |
+          node studio/portfolio-fixture.mjs "$RUNNER_TEMP/kian-ci-bundle"
+          node studio/portfolio-build.mjs "$RUNNER_TEMP/kian-ci-bundle" "$RUNNER_TEMP/kian-ci-release"
+          for lang in en de fa; do
+            test -f "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/studio-fixture-project/index.html"
+            test ! -e "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/nightwalker-hub"
+            grep -q 'studio-fixture-diploma' "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/index.html"
+            grep -q 'https://manage.kiankhayat.me/' "$RUNNER_TEMP/kian-ci-release/sites/$lang/admin/index.html"
+          done
+          grep -q 'Approved Studio biography' "$RUNNER_TEMP/kian-ci-release/sites/en/index.html"
+          grep -q 'https://blog.kiankhayat.me/en/public-studio-fixture/' "$RUNNER_TEMP/kian-ci-release/sites/en/articles/index.html"
+          ! grep -R -F 'PRIVATE_FIXTURE_SECRET' "$RUNNER_TEMP/kian-ci-release/sites"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
