@@ -57,4 +57,23 @@
    finally{uploading=false;forms.forEach(f=>f.querySelector('button').disabled=false)}
   });
  }
+
+ const projectUpload=document.querySelector('[data-project-upload]');
+ if(projectUpload){
+  projectUpload.hidden=false;
+  projectUpload.addEventListener('submit',async e=>{
+   e.preventDefault();const file=projectUpload.elements.file.files[0],status=projectUpload.querySelector('[data-upload-status]'),button=projectUpload.querySelector('button');
+   if(!file||button.disabled)return;
+   if(file.size>10*1024*1024){status.textContent='حجم فایل بیش از حد مجاز است.';return}
+   button.disabled=true;status.textContent='در حال ذخیره کاور…';
+   try{
+    const response=await fetch(projectUpload.dataset.url,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Studio-CSRF':projectUpload.dataset.csrf,'X-Studio-Revision':projectUpload.dataset.revision},body:file});
+    if(!response.ok)throw Error(response.status===409?'نسخه جدیدتری وجود دارد؛ صفحه را تازه‌سازی کن.':'ذخیره کاور ناموفق بود.');
+    const {revision}=await response.json();projectUpload.dataset.revision=String(revision);document.querySelector('[data-project-revision]').value=String(revision);
+    let img=document.querySelector('[data-project-image]');
+    if(!img){img=document.createElement('img');img.className='project-cover';img.alt='کاور فعلی';img.dataset.projectImage='';document.querySelector('[data-project-placeholder]')?.replaceWith(img)}
+    img.src=projectUpload.dataset.url+'?v='+revision;projectUpload.elements.file.value='';status.textContent='کاور ذخیره شد.';
+   }catch(error){status.textContent=error.message}finally{button.disabled=false}
+  });
+ }
 })();

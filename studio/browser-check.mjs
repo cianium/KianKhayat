@@ -70,8 +70,10 @@ try{
  await page.getByLabel('خلاصه',{exact:true}).fill('خلاصه آزمون');
  await page.getByLabel('متن مقاله',{exact:true}).fill('متن آزمایشی');
  await page.getByLabel('شناسه URL').fill('browser-test');
+ const articlePost=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/articles/new'));
  await page.getByRole('button',{name:'ذخیره پیش‌نویس'}).click();
- await page.getByRole('status').waitFor();
+ const articleResponse=await articlePost;assert.equal(articleResponse.status(),303,'Article POST failed: '+articleResponse.status());
+ await page.getByText('تغییرات ذخیره شد.',{exact:true}).waitFor();
  assert.equal(db.list().find(r=>r.slug==='browser-test').status,'draft');
  await page.screenshot({path:'studio-test-results/editor-mobile.png',fullPage:true});
  await page.goto(origin+'/profile');

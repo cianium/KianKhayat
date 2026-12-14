@@ -5,6 +5,7 @@ import {configuration,MANAGE,BLOG} from './config.mjs';
 import {openStore} from './store.mjs';
 import {cookie,readCookie,equal,challenge,ownerAllowed,articleInput,formBody} from './core.mjs';
 import * as view from './views.mjs';
+import {projectInput,orderedProjects,prepareCover} from './projects.mjs';
 import {profileInput,revision,preparePortrait,prepareResume,readUpload} from './profile.mjs';
 
 const SESSION='__Host-studio-session', OAUTH='__Host-studio-oauth';
@@ -14,7 +15,7 @@ const uiScript=readFileSync(new URL('./studio-ui.js',import.meta.url));
 const headers=(res,admin)=>{
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('X-Frame-Options','DENY');
- res.setHeader('Referrer-Policy','no-referrer');
+ res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
  res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
  res.setHeader('Cache-Control',admin?'private, no-store':'no-cache');
@@ -114,7 +115,34 @@ export function createStudio(config,store){
     }
     return plain(res,405,'Method not allowed');
    }
-   const catalogKind=({'/projects':'project','/certificates':'certificate'})[path];
+   if(get&&path==='/projects')return send(res,200,view.projectsPage(orderedProjects(store.catalog),session,{q:(url.searchParams.get('q')||'').slice(0,120),filter:url.searchParams.get('filter')||'active'}));
+   const projectMatch=path.match(/^\/projects\/edit\/([a-z0-9]+(?:-[a-z0-9]+)*)(\/cover)?$/);
+   const projectKey=projectMatch?.[1],project=projectKey&&store.catalog.get('project',projectKey);
+   if(projectMatch&&!project)return plain(res,404,'Project not found');
+   if(projectMatch?.[2]){
+    if(get){
+     const path=project.data.thumbnail;
+     const source=typeof path==='string'?(path.startsWith('/uploads/')?path.slice(1):'public'+path):'';
+     const file=source&&store.catalog.mediaBySource(source);
+     if(!file)return plain(res,404,'Cover not found');
+     try{return send(res,200,await prepareCover(Buffer.from(file.bytes)),'image/webp')}catch{return plain(res,422,'Invalid image')}
+    }
+    if(post){
+     if(req.headers.origin!==MANAGE||!equal(req.headers['x-studio-csrf'],session.csrf))return plain(res,403,'Invalid origin or CSRF token');
+     let expected;try{expected=revision(req.headers['x-studio-revision'])}catch{return plain(res,400,'Invalid revision')}
+     if(expected!==project.revision||project.status==='archived')return plain(res,409,'Revision conflict');
+     if(uploadBusy)return plain(res,429,'Upload already running');uploadBusy=true;
+     try{
+      const processed=await prepareCover(await readUpload(req,10*1024*1024));
+      const next=store.catalog.replaceProjectCover(projectKey,processed,expected,session.subject);
+      return send(res,200,JSON.stringify({revision:next}),'application/json; charset=utf-8');
+     }catch(error){return plain(res,error.message==='Revision conflict'?409:400,'Upload rejected')}finally{uploadBusy=false}
+    }
+    return plain(res,405,'Method not allowed');
+   }
+   if(get&&path==='/projects/new')return send(res,200,view.projectEditor(null,session,{order:orderedProjects(store.catalog).reduce((max,r)=>Math.max(max,r.data.order),-1)+1}));
+   if(get&&project)return send(res,200,view.projectEditor(project,session,{saved:url.searchParams.get('saved')==='1'}));
+   const catalogKind=({'/certificates':'certificate'})[path];
    if(get&&typeof catalogKind==='string')return send(res,200,view.catalogPage(catalogKind,store.catalog.list().filter(r=>r.kind===catalogKind).map(r=>store.catalog.get(r.kind,r.key)),session));
    if(get&&path==='/articles'){
     const q=(url.searchParams.get('q')||'').slice(0,120).trim(),status=url.searchParams.get('status');
@@ -128,6 +156,28 @@ export function createStudio(config,store){
     if(req.headers.origin!==MANAGE)return plain(res,403,'Invalid origin');
     let form;try{form=await formBody(req)}catch{return plain(res,400,'Invalid request')}
     if(!equal(form.get('csrf'),session.csrf))return plain(res,403,'Invalid CSRF token');
+    if(path==='/projects/new'||project){
+     const action=form.get('action')||'save';
+     try{
+      if(!['save','archive','restore','feature','up','down'].includes(action))throw Error('Invalid action');
+      if(!project&&action!=='save')throw Error('Invalid action');
+      const expected=project?revision(form.get('revision')):0;
+      if(project&&project.revision!==expected)throw Error('Revision conflict');
+      if(action==='up'||action==='down'){store.catalog.moveProject(projectKey,action,expected,session.subject);return redirect(res,'/projects')}
+      if(action==='archive'||action==='restore'||action==='feature'){
+       if(action==='feature'&&project.status==='archived')throw Error('Archived');
+       const data={...project.data,...(action==='feature'?{featured:!project.data.featured}:{})};
+       store.catalog.save('project',projectKey,data,action==='archive'?'archived':'draft',expected,session.subject);
+       return redirect(res,'/projects');
+      }
+      if(project?.status==='archived')throw Error('Archived');
+      const data=projectInput(form,project?.data);
+      store.catalog.save('project',data.slug,data,'draft',expected,session.subject);
+      return redirect(res,'/projects/edit/'+data.slug+'?saved=1');
+     }catch(error){
+      return send(res,error.message==='Revision conflict'?409:400,view.projectEditor(project,session,{error:error.message==='Revision conflict'?'نسخه جدیدتری وجود دارد یا شناسه تکراری است. صفحه را بررسی کن.':'اطلاعات یا عملیات معتبر نیست.',input:action==='save'?Object.fromEntries(form):null}));
+     }
+    }
     if(path==='/profile'){
      const old=store.catalog.get('profile','owner');
      if(!old)return plain(res,404,'Profile not found');

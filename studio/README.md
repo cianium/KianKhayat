@@ -34,3 +34,7 @@ Responsive Persian RTL workspace, theme switch, private catalog pages, article s
 After legacy import, the private profile page supports EN/DE/FA text, existing social links, separate light/dark portrait replacement, 5 fixed crop positions with local preview, and PDF resume replacement. Image uploads are decoded and re-encoded with the existing locked Sharp dependency, limited to 10 MiB/40 megapixels, with a 720px square WebP output. PDF uploads are limited to 20 MiB and signature/end-marker checked; they are unscanned and served only as an authenticated attachment, never inline. Revision checks and a transaction protect the media/profile update; no public media endpoint is enabled. The portfolio still uses its existing content until integration.
 
 Docker build context is now the repo root (Compose resolves it automatically). No OAuth secrets are included in the build context. Studio browser CI uses Ubuntu 24.04, matching the existing portfolio browser workflow.
+
+## V10.5 Project Studio
+
+Private project creation, editing, search, archive/restore, Featured toggle, order and cover upload. Existing project slugs remain stable. New covers are decoded and re-encoded as WebP, fit within 1440×810 without enlargement, preserve aspect ratio and remain private. Main portfolio rendering is unchanged. Same-origin referrer policy supports origin-checked browser form POSTs without sending referrers to external sites. Real browser and deployment gates still apply.
