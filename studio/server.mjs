@@ -6,6 +6,7 @@ import {openStore} from './store.mjs';
 import {cookie,readCookie,equal,challenge,ownerAllowed,articleInput,formBody} from './core.mjs';
 import * as view from './views.mjs';
 import {projectInput,orderedProjects,prepareCover} from './projects.mjs';
+import {certificateInput,orderedCertificates,prepareCertificateImage} from './certificates.mjs';
 import {profileInput,revision,preparePortrait,prepareResume,readUpload} from './profile.mjs';
 
 const SESSION='__Host-studio-session', OAUTH='__Host-studio-oauth';
@@ -142,8 +143,39 @@ export function createStudio(config,store){
    }
    if(get&&path==='/projects/new')return send(res,200,view.projectEditor(null,session,{order:orderedProjects(store.catalog).reduce((max,r)=>Math.max(max,r.data.order),-1)+1}));
    if(get&&project)return send(res,200,view.projectEditor(project,session,{saved:url.searchParams.get('saved')==='1'}));
-   const catalogKind=({'/certificates':'certificate'})[path];
-   if(get&&typeof catalogKind==='string')return send(res,200,view.catalogPage(catalogKind,store.catalog.list().filter(r=>r.kind===catalogKind).map(r=>store.catalog.get(r.kind,r.key)),session));
+   if(get&&path==='/certificates')return send(res,200,view.certificatesPage(orderedCertificates(store.catalog),session,{q:(url.searchParams.get('q')||'').slice(0,120),filter:url.searchParams.get('filter')||'active',category:(url.searchParams.get('category')||'').slice(0,80)}));
+   const certMatch=path.match(/^\/certificates\/edit\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(image|pdf))?$/);
+   const certKey=certMatch?.[1],cert=certKey&&store.catalog.get('certificate',certKey);
+   if(certMatch&&!cert)return plain(res,404,'Certificate not found');
+   if(certMatch?.[2]){
+    const slot=certMatch[2];
+    if(get){
+     const path=cert.data[slot],source=typeof path==='string'?(path.startsWith('/uploads/')?path.slice(1):'public'+path):'';
+     const file=source&&store.catalog.mediaBySource(source);
+     if(!file)return plain(res,404,'Media not found');
+     if(slot==='pdf'){
+      if(file.mime!=='application/pdf')return plain(res,404,'Not found');
+      res.setHeader('Content-Disposition','attachment; filename="certificate.pdf"');
+      return send(res,200,Buffer.from(file.bytes),'application/pdf');
+     }
+     try{return send(res,200,await prepareCertificateImage(Buffer.from(file.bytes)),'image/webp')}catch{return plain(res,422,'Invalid image')}
+    }
+    if(post){
+     if(req.headers.origin!==MANAGE||!equal(req.headers['x-studio-csrf'],session.csrf))return plain(res,403,'Invalid origin or CSRF token');
+     let expected;try{expected=revision(req.headers['x-studio-revision'])}catch{return plain(res,400,'Invalid revision')}
+     if(expected!==cert.revision||cert.status==='archived')return plain(res,409,'Revision conflict');
+     if(uploadBusy)return plain(res,429,'Upload already running');uploadBusy=true;
+     try{
+      const bytes=await readUpload(req,slot==='pdf'?20*1024*1024:10*1024*1024);
+      const processed=slot==='pdf'?prepareResume(bytes):await prepareCertificateImage(bytes);
+      const next=store.catalog.replaceCertificateMedia(certKey,slot,processed,expected,session.subject);
+      return send(res,200,JSON.stringify({revision:next}),'application/json; charset=utf-8');
+     }catch(error){return plain(res,error.message==='Revision conflict'?409:400,'Upload rejected')}finally{uploadBusy=false}
+    }
+    return plain(res,405,'Method not allowed');
+   }
+   if(get&&path==='/certificates/new')return send(res,200,view.certificateEditor(null,session,{order:orderedCertificates(store.catalog).reduce((max,r)=>Math.max(max,r.data.order),-1)+1}));
+   if(get&&cert)return send(res,200,view.certificateEditor(cert,session,{saved:url.searchParams.get('saved')==='1'}));
    if(get&&path==='/articles'){
     const q=(url.searchParams.get('q')||'').slice(0,120).trim(),status=url.searchParams.get('status');
     return send(res,200,view.listing(store.list(),session,{q,status:['draft','published'].includes(status)?status:'all'}));
@@ -156,6 +188,32 @@ export function createStudio(config,store){
     if(req.headers.origin!==MANAGE)return plain(res,403,'Invalid origin');
     let form;try{form=await formBody(req)}catch{return plain(res,400,'Invalid request')}
     if(!equal(form.get('csrf'),session.csrf))return plain(res,403,'Invalid CSRF token');
+    if(path==='/certificates/new'||cert){
+     const action=form.get('action')||'save';
+     try{
+      if(!['save','archive','restore','up','down','remove-image','remove-pdf'].includes(action)||(!cert&&action!=='save'))throw Error('Invalid action');
+      const expected=cert?revision(form.get('revision')):0;
+      if(cert&&cert.revision!==expected)throw Error('Revision conflict');
+      if(action==='restore'||action==='archive'){
+       if((action==='restore')!==(cert.status==='archived'))throw Error('Invalid transition');
+       store.catalog.save('certificate',certKey,cert.data,action==='archive'?'archived':'draft',expected,session.subject);
+       return redirect(res,'/certificates');
+      }
+      if(cert?.status==='archived')throw Error('Archived');
+      if(action==='up'||action==='down'){store.catalog.moveCertificate(certKey,action,expected,session.subject);return redirect(res,'/certificates')}
+      if(action.startsWith('remove-')){
+       const data={...cert.data};delete data[action.slice(7)];
+       store.catalog.save('certificate',certKey,data,'draft',expected,session.subject);
+       return redirect(res,'/certificates/edit/'+certKey+'?saved=1');
+      }
+      const data=certificateInput(form,cert?.data);
+      store.catalog.save('certificate',data.slug,data,'draft',expected,session.subject);
+      return redirect(res,'/certificates/edit/'+data.slug+'?saved=1');
+     }catch(error){
+      const conflict=error.message==='Revision conflict';
+      return send(res,conflict?409:400,view.certificateEditor(cert,session,{error:conflict?'نسخه جدیدتری وجود دارد یا شناسه تکراری است.':'اطلاعات یا عملیات معتبر نیست.',input:!conflict&&action==='save'?Object.fromEntries(form):null}));
+     }
+    }
     if(path==='/projects/new'||project){
      const action=form.get('action')||'save';
      try{

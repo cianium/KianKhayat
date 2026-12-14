@@ -83,6 +83,27 @@ export function initCatalog(db){
    db.prepare('INSERT OR IGNORE INTO media_sources VALUES(?,?)').run(source,sha);
    return saveInternal('project',key,{...JSON.parse(old.payload),thumbnail:'/'+source},'draft',expected,actor);
   }),
+  replaceCertificateMedia:(key,slot,bytes,expected,actor)=>transact(()=>{
+   const old=get('certificate',key);
+   if(!old||old.revision!==expected||old.status==='archived')throw Error('Revision conflict');
+   if(!['image','pdf'].includes(slot))throw Error('Invalid media slot');
+   const mime=mediaType(bytes);
+   if(mime!==(slot==='pdf'?'application/pdf':'image/webp'))throw Error('Invalid processed media');
+   const sha=digest(bytes),source='uploads/'+sha+(slot==='pdf'?'.pdf':'.webp');
+   db.prepare('INSERT OR IGNORE INTO media_objects VALUES(?,?,?,?)').run(sha,mime,bytes.length,bytes);
+   db.prepare('INSERT OR IGNORE INTO media_sources VALUES(?,?)').run(source,sha);
+   return saveInternal('certificate',key,{...JSON.parse(old.payload),[slot]:'/'+source},'draft',expected,actor);
+  }),
+  moveCertificate:(key,direction,expected,actor)=>transact(()=>{
+   const rows=db.prepare("SELECT * FROM catalog WHERE kind='certificate' AND status!='archived'").all().map(r=>({...r,data:JSON.parse(r.payload)})).sort((a,b)=>a.data.order-b.data.order||a.key.localeCompare(b.key));
+   const index=rows.findIndex(r=>r.key===key);
+   if(index<0||rows[index].revision!==expected)throw Error('Revision conflict');
+   if(!['up','down'].includes(direction))throw Error('Invalid direction');
+   const target=index+(direction==='up'?-1:1);
+   if(target<0||target>=rows.length)return;
+   [rows[index],rows[target]]=[rows[target],rows[index]];
+   rows.forEach((row,i)=>{if(row.data.order!==i)saveInternal('certificate',row.key,{...row.data,order:i},'draft',row.revision,actor)});
+  }),
   moveProject:(key,direction,expected,actor)=>transact(()=>{
    const rows=db.prepare("SELECT * FROM catalog WHERE kind='project' AND status!='archived'").all().map(r=>({...r,data:JSON.parse(r.payload)})).sort((a,b)=>a.data.order-b.data.order||a.key.localeCompare(b.key));
    const index=rows.findIndex(r=>r.key===key);

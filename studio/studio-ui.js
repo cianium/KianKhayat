@@ -76,4 +76,28 @@
    }catch(error){status.textContent=error.message}finally{button.disabled=false}
   });
  }
+
+ const certUploads=[...document.querySelectorAll('[data-cert-upload]')];
+ let certBusy=false;
+ for(const form of certUploads){
+  form.hidden=false;
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();const file=form.elements.file.files[0],slot=form.dataset.slot,status=form.querySelector('[data-upload-status]');
+   if(!file||certBusy)return;
+   if(file.size>(slot==='pdf'?20:10)*1024*1024){status.textContent='حجم فایل بیش از حد مجاز است.';return}
+   certBusy=true;certUploads.forEach(f=>f.querySelector('button').disabled=true);status.textContent='در حال ذخیره…';
+   try{
+    const response=await fetch(form.dataset.url,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Studio-CSRF':form.dataset.csrf,'X-Studio-Revision':form.dataset.revision},body:file});
+    if(!response.ok)throw Error(response.status===409?'نسخه جدیدتری وجود دارد؛ صفحه را تازه‌سازی کن.':'فایل ذخیره نشد.');
+    const {revision}=await response.json();
+    certUploads.forEach(f=>f.dataset.revision=String(revision));document.querySelectorAll('[data-cert-revision]').forEach(e=>e.value=String(revision));
+    if(slot==='image'){
+     let img=document.querySelector('[data-cert-preview=image]');
+     if(!img){img=document.createElement('img');img.className='cert-image';img.alt='تصویر مدرک فعلی';img.dataset.certPreview='image';document.querySelector('[data-cert-placeholder]')?.replaceWith(img)}
+     img.src=form.dataset.url+'?v='+revision;
+    }else document.querySelector('[data-cert-pdf]').hidden=false;
+    form.elements.file.value='';status.textContent='فایل ذخیره شد.';
+   }catch(error){status.textContent=error.message}finally{certBusy=false;certUploads.forEach(f=>f.querySelector('button').disabled=false)}
+  });
+ }
 })();

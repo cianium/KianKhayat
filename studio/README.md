@@ -38,3 +38,7 @@ Docker build context is now the repo root (Compose resolves it automatically). N
 ## V10.5 Project Studio
 
 Private project creation, editing, search, archive/restore, Featured toggle, order and cover upload. Existing project slugs remain stable. New covers are decoded and re-encoded as WebP, fit within 1440×810 without enlargement, preserve aspect ratio and remain private. Main portfolio rendering is unchanged. Same-origin referrer policy supports origin-checked browser form POSTs without sending referrers to external sites. Real browser and deployment gates still apply.
+
+## V10.6 Certificate Studio
+
+Private creation, editing, search by title/issuer, category/status filters, archive/restore, order, multilingual text and separate image/PDF uploads. Existing certificates remain intact; no files or credentials are invented. Images are re-encoded to WebP within 2000×2000 preserving aspect ratio. PDFs are size/signature/EOF checked, not malware-scanned, and served only as private attachments. Removing a reference preserves the underlying bytes and revision history. No public certificate publishing until integration. Browser QA uses explicit browser context for Axe.

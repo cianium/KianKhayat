@@ -35,7 +35,8 @@ try{
  assert.equal(await guest.getByRole('link',{name:'ورود با Google'}).getAttribute('href'),'/auth/google');
  await guest.screenshot({path:'studio-test-results/login.png',fullPage:true});
  await guest.close();
- const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light',extraHTTPHeaders:{'x-studio-test-session':'fixture'}});
+ const context=await browser.newContext({viewport:{width:1440,height:900},colorScheme:'light',extraHTTPHeaders:{'x-studio-test-session':'fixture'}});
+ const page=await context.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin);
  await page.locator('html[data-theme=light]').waitFor();
@@ -91,16 +92,33 @@ try{
  await page.getByText('اطلاعات پروفایل ذخیره شد.',{exact:true}).waitFor();
  assert.equal(db.catalog.get('profile','owner').data.bio.fa,'متن جدید آزمایشی');
  await page.screenshot({path:'studio-test-results/profile-mobile.png',fullPage:true});
+ await page.goto(origin+'/certificates/new');
+ await page.locator('input[name=name]').fill('Test Certificate');
+ await page.locator('input[name=slug]').fill('browser-certificate');
+ await page.locator('input[name=issuer]').fill('Test Issuer');
+ await page.locator('input[name=date]').fill('Jan 2026');
+ await page.locator('input[name=category]').fill('test');
+ await page.locator('textarea[name=description]').fill('Test description');
+ const certPost=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/certificates/new'));
+ await page.getByRole('button',{name:'ذخیره مدرک',exact:true}).click();
+ assert.equal((await certPost).status(),303);
+ await page.getByText('مدرک ذخیره شد.',{exact:true}).waitFor();
+ const certUpload=page.locator('form[data-cert-upload][data-slot=image]');
+ await certUpload.locator('input[type=file]').setInputFiles({name:'certificate.png',mimeType:'image/png',buffer:png});
+ await certUpload.getByRole('button',{name:'ذخیره تصویر مدرک'}).click();
+ await certUpload.getByText('فایل ذخیره شد.',{exact:true}).waitFor();
+ assert.match(db.catalog.get('certificate','browser-certificate').data.image,/^\/uploads\//);
+ await page.screenshot({path:'studio-test-results/certificate-mobile.png',fullPage:true});
  for(const mode of ['dark','light']){
   if(await page.locator('html').getAttribute('data-theme')!==mode)await page.locator('[data-theme-toggle]').click();
-  for(const path of ['/','/articles/new','/projects','/profile']){
+  for(const path of ['/','/articles/new','/projects','/profile','/certificates','/certificates/new']){
    await page.goto(origin+path);
    const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
    assert.deepEqual(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],mode+' '+path);
   }
  }
  assert.deepEqual(errors,[]);
- await page.close();
+ await context.close();
  console.log('Studio browser checks passed.');
 }finally{
  await browser.close();
