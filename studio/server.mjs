@@ -5,6 +5,8 @@ import {configuration,MANAGE,BLOG} from './config.mjs';
 import {openStore} from './store.mjs';
 import {cookie,readCookie,equal,challenge,ownerAllowed,articleInput,formBody} from './core.mjs';
 import * as view from './views.mjs';
+import {editorialInput} from './articles.mjs';
+import {assetPattern,articleHTML} from './article-format.mjs';
 import {projectInput,orderedProjects,prepareCover} from './projects.mjs';
 import {certificateInput,orderedCertificates,prepareCertificateImage} from './certificates.mjs';
 import {profileInput,revision,preparePortrait,prepareResume,readUpload} from './profile.mjs';
@@ -44,8 +46,11 @@ export function createStudio(config,store){
    if(get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');
    if(admin&&get&&path==='/studio-ui.js')return send(res,200,uiScript,'text/javascript; charset=utf-8');
    if(get&&path==='/healthz')return plain(res,200,'ok');
+   const articleAsset=path.match(assetPattern);
    if(!admin){
     if(!get)return plain(res,405,'Method not allowed');
+    store.publishDue();
+    if(articleAsset){const file=store.publicAsset(Number(articleAsset[1]),articleAsset[2]);return file?send(res,200,Buffer.from(file.bytes),'image/webp'):plain(res,404,'Not found')}
     if(path==='/')return send(res,200,view.blogList(store.published()));
     const match=path.match(/^\/([A-Za-z0-9-]{1,35})\/([a-z0-9-]{1,100})\/?$/);
     const article=match&&store.publicArticle(match[1],match[2]);
@@ -81,6 +86,19 @@ export function createStudio(config,store){
    }
    const authorized=session&&session.subject===store.owner()&&(!config.subject||session.subject===config.subject);
    if(!authorized)return get?send(res,401,view.login()):plain(res,401,'Authentication required');
+   store.publishDue();
+   if(get&&articleAsset){const file=store.asset(Number(articleAsset[1]),articleAsset[2]);return file?send(res,200,Buffer.from(file.bytes),'image/webp'):plain(res,404,'Not found')}
+   const assetUpload=path.match(/^\/articles\/([1-9][0-9]{0,11})\/assets$/);
+   if(post&&assetUpload){
+    if(req.headers.origin!==MANAGE||!equal(req.headers['x-studio-csrf'],session.csrf))return plain(res,403,'Invalid origin or CSRF token');
+    if(uploadBusy)return plain(res,429,'Upload already running');uploadBusy=true;
+    try{
+     const expected=revision(req.headers['x-studio-revision']),id=Number(assetUpload[1]),a=store.find(id);
+     if(!a||a.revision!==expected)return plain(res,409,'Revision conflict');
+     const bytes=await prepareCover(await readUpload(req,10*1024*1024));
+     return send(res,200,JSON.stringify({path:store.addAsset(id,bytes,expected)}),'application/json; charset=utf-8');
+    }catch(error){return plain(res,error.message==='Revision conflict'?409:400,'Upload rejected')}finally{uploadBusy=false}
+   }
    if(get&&path==='/')return send(res,200,view.dashboard(store.list(),session,store.catalog.list(),store.catalog.mediaList()));
    if(get&&path==='/inventory')return send(res,200,view.inventory(store.catalog.list(),store.catalog.mediaList(),session));
    if(get&&path==='/media')return send(res,200,view.mediaPage(store.catalog.mediaList(),session));
@@ -178,16 +196,42 @@ export function createStudio(config,store){
    if(get&&cert)return send(res,200,view.certificateEditor(cert,session,{saved:url.searchParams.get('saved')==='1'}));
    if(get&&path==='/articles'){
     const q=(url.searchParams.get('q')||'').slice(0,120).trim(),status=url.searchParams.get('status');
-    return send(res,200,view.listing(store.list(),session,{q,status:['draft','published'].includes(status)?status:'all'}));
+    return send(res,200,view.listing(store.list(),session,{q,status:['draft','published','scheduled'].includes(status)?status:'all'}));
    }
    const match=path.match(/^\/articles\/([1-9][0-9]{0,11})$/);
    const id=match?Number(match[1]):null;
-   if(get&&path==='/articles/new')return send(res,200,view.editor({},session));
-   if(get&&id){const a=store.find(id);return a?send(res,200,view.editor(a,session,'',url.searchParams.get('saved')==='1')):plain(res,404,'Not found')}
+   if(get&&path==='/articles/new')return send(res,200,view.editor({format:'markdown',translation_group:(url.searchParams.get('group')||'').slice(0,100)},session));
+   if(get&&id){
+    const a=store.find(id);if(!a)return plain(res,404,'Not found');
+    const ws=store.workspace(id),requested=url.searchParams.get('version');
+    let source=a,notice='';
+    if(url.searchParams.get('recover')==='1'&&ws){source={...a,...ws.data,id:a.id,revision:a.revision,status:a.status,published_at:a.published_at,scheduled_at:a.scheduled_at};notice='نسخه ذخیره خودکار بارگذاری شد؛ برای اعمال نهایی ذخیره کن.'}
+    if(requested&&/^[1-9][0-9]{0,12}$/.test(requested)){
+     const historical=store.version(id,Number(requested));if(!historical)return plain(res,404,'Version not found');
+     source={...historical,id:a.id,revision:a.revision,status:a.status,published_at:a.published_at,scheduled_at:a.scheduled_at};notice='نسخه قبلی بارگذاری شد؛ هنوز جایگزین نشده است.';
+    }
+    if(a.published_at){source.language=a.language;source.slug=a.slug}
+    return send(res,200,view.editor(source,session,'',url.searchParams.get('saved')==='1',{history:store.history(id),workspace:ws,assets:store.assetList(id),notice}));
+   }
    if(post){
     if(req.headers.origin!==MANAGE)return plain(res,403,'Invalid origin');
     let form;try{form=await formBody(req)}catch{return plain(res,400,'Invalid request')}
     if(!equal(form.get('csrf'),session.csrf))return plain(res,403,'Invalid CSRF token');
+    const workspaceMatch=path.match(/^\/articles\/([1-9][0-9]{0,11})\/(autosave|discard)$/);
+    if(workspaceMatch){
+     try{
+      const id=Number(workspaceMatch[1]),expected=revision(form.get('revision'));
+      if(workspaceMatch[2]==='discard'){store.discardWorkspace(id,expected);return redirect(res,'/articles/'+id)}
+      store.saveWorkspace(id,editorialInput(form,{preview:true}),expected);
+      return send(res,200,JSON.stringify({saved:true}),'application/json; charset=utf-8');
+     }catch(error){return plain(res,error.message==='Revision conflict'?409:400,'Autosave rejected')}
+    }
+    if(path==='/articles/preview'){
+     try{const a=editorialInput(form,{preview:true}),raw=form.get('article_id');
+      if(raw&&(!/^[1-9][0-9]{0,11}$/.test(raw)||!store.find(Number(raw))))return plain(res,404,'Not found');
+      return send(res,200,view.articlePreview({...a,id:raw?Number(raw):undefined}));
+     }catch{return plain(res,400,'Preview requires valid article fields')}
+    }
     if(path==='/certificates/new'||cert){
      const action=form.get('action')||'save';
      try{
@@ -252,8 +296,10 @@ export function createStudio(config,store){
     if(path==='/logout'){store.logout(sessionId);res.setHeader('Set-Cookie',cookie(SESSION,'',0));return redirect(res,'/')}
     if(path==='/articles/new'||id){
      if(id&&!store.find(id))return plain(res,404,'Not found');
-     try{const saved=store.save(articleInput(form),id);return redirect(res,'/articles/'+saved+'?saved=1')}
-     catch{return send(res,400,view.editor({...Object.fromEntries(form),id,published_at:id?store.find(id)?.published_at:null},session,'ذخیره انجام نشد؛ اطلاعات را بررسی کنید. شناسه تکراری یا تغییر آدرس منتشرشده مجاز نیست.'))}
+     try{const saved=store.save(editorialInput(form),id,id?revision(form.get('revision')):undefined,session.subject);return redirect(res,'/articles/'+saved+'?saved=1')}
+     catch(error){const old=id?store.find(id):null,conflict=error.message==='Revision conflict';
+      return send(res,conflict?409:400,view.editor({...old,...(conflict?{}:Object.fromEntries(form)),id,revision:old?.revision,published_at:old?.published_at,status:old?.status||'draft'},session,conflict?'نسخه جدیدتری ذخیره شده است؛ صفحه را بررسی کن.':'ذخیره انجام نشد؛ اطلاعات، تاریخ، شناسه و رسانه‌ها را بررسی کن.',false,{history:id?store.history(id):[],assets:id?store.assetList(id):[],workspace:id?store.workspace(id):null}));
+     }
     }
    }
    return plain(res,404,'Not found');

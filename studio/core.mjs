@@ -20,6 +20,6 @@ export function ownerAllowed(user,config,pinned){
 export async function formBody(req){
  if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']||''))throw Error('Unsupported content type');
  let size=0;const chunks=[];
- for await(const chunk of req){size+=chunk.length;if(size>400000)throw Error('Request too large');chunks.push(chunk)}
+ for await(const chunk of req){size+=chunk.length;if(size>900000)throw Error('Request too large');chunks.push(chunk)}
  return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }

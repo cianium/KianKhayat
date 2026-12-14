@@ -42,3 +42,7 @@ Private project creation, editing, search, archive/restore, Featured toggle, ord
 ## V10.6 Certificate Studio
 
 Private creation, editing, search by title/issuer, category/status filters, archive/restore, order, multilingual text and separate image/PDF uploads. Existing certificates remain intact; no files or credentials are invented. Images are re-encoded to WebP within 2000×2000 preserving aspect ratio. PDFs are size/signature/EOF checked, not malware-scanned, and served only as private attachments. Removing a reference preserves the underlying bytes and revision history. No public certificate publishing until integration. Browser QA uses explicit browser context for Axe.
+
+## V10.7 Article Studio
+
+Additive article schema migration preserves prior plaintext. Markdown subset and sanitized HTML source with formatting toolbar, private preview, category/tags, SEO fields, translation group, cover/inline images, revision history and recovery. Server autosave starts after initial manual save, in separate private workspace; it does not overwrite published content. Schedule uses UTC and is materialized on the first application request after the due time. Only referenced images of published articles are publicly served; other assets remain private. Markdown is a bounded subset, not a full CommonMark parser or WYSIWYG. Legacy article migration and blog translation navigation/SEO are later milestones.

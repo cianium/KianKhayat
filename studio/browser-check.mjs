@@ -77,6 +77,15 @@ try{
  await page.getByText('تغییرات ذخیره شد.',{exact:true}).waitFor();
  assert.equal(db.list().find(r=>r.slug==='browser-test').status,'draft');
  await page.screenshot({path:'studio-test-results/editor-mobile.png',fullPage:true});
+ const articleId=db.list().find(r=>r.slug==='browser-test').id;
+ await page.locator('textarea[name=body]').fill('## عنوان\n\nمتن ذخیره خودکار');
+ await page.getByText('نسخه خصوصی به‌صورت خودکار ذخیره شد.',{exact:true}).waitFor();
+ assert.equal(db.workspace(articleId).data.body,'## عنوان\n\nمتن ذخیره خودکار');
+ assert.equal(db.find(articleId).body,'متن آزمایشی');
+ await page.reload();
+ await page.getByRole('link',{name:'بازیابی ذخیره خودکار'}).click();
+ assert.equal(await page.locator('textarea[name=body]').inputValue(),'## عنوان\n\nمتن ذخیره خودکار');
+ await page.screenshot({path:'studio-test-results/article-studio.png',fullPage:true});
  await page.goto(origin+'/profile');
  const portrait=page.locator('form[data-slot=light]');
  await portrait.waitFor();
