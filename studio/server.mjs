@@ -5,6 +5,7 @@ import {configuration,MANAGE,BLOG} from './config.mjs';
 import {openStore} from './store.mjs';
 import {cookie,readCookie,equal,challenge,ownerAllowed,articleInput,formBody} from './core.mjs';
 import * as view from './views.mjs';
+import {blogHome,blogDetail,blogNotFound} from './blog.mjs';
 import {editorialInput} from './articles.mjs';
 import {assetPattern,articleHTML} from './article-format.mjs';
 import {projectInput,orderedProjects,prepareCover} from './projects.mjs';
@@ -14,6 +15,8 @@ import {profileInput,revision,preparePortrait,prepareResume,readUpload} from './
 const SESSION='__Host-studio-session', OAUTH='__Host-studio-oauth';
 const callback=MANAGE+'/auth/callback';
 const css=readFileSync(new URL('./studio.css',import.meta.url));
+const blogCSS=readFileSync(new URL('./blog.css',import.meta.url));
+const blogScript=readFileSync(new URL('./blog-ui.js',import.meta.url));
 const uiScript=readFileSync(new URL('./studio-ui.js',import.meta.url));
 const headers=(res,admin)=>{
  res.setHeader('X-Content-Type-Options','nosniff');
@@ -43,6 +46,8 @@ export function createStudio(config,store){
    if(!req.url?.startsWith('/')||req.url.startsWith('//'))return plain(res,400,'Invalid URL');
    const url=new URL(req.url,admin?MANAGE:BLOG), path=url.pathname;
    const get=req.method==='GET',post=req.method==='POST';
+   if(!admin&&get&&path==='/blog.css')return send(res,200,blogCSS,'text/css; charset=utf-8');
+   if(!admin&&get&&path==='/blog-ui.js')return send(res,200,blogScript,'text/javascript; charset=utf-8');
    if(get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');
    if(admin&&get&&path==='/studio-ui.js')return send(res,200,uiScript,'text/javascript; charset=utf-8');
    if(get&&path==='/healthz')return plain(res,200,'ok');
@@ -51,10 +56,10 @@ export function createStudio(config,store){
     if(!get)return plain(res,405,'Method not allowed');
     store.publishDue();
     if(articleAsset){const file=store.publicAsset(Number(articleAsset[1]),articleAsset[2]);return file?send(res,200,Buffer.from(file.bytes),'image/webp'):plain(res,404,'Not found')}
-    if(path==='/')return send(res,200,view.blogList(store.published()));
+    if(path==='/')return send(res,200,blogHome(store.published(),url.searchParams));
     const match=path.match(/^\/([A-Za-z0-9-]{1,35})\/([a-z0-9-]{1,100})\/?$/);
     const article=match&&store.publicArticle(match[1],match[2]);
-    return article?send(res,200,view.blogArticle(article)):plain(res,404,'Not found');
+    return article?send(res,200,blogDetail(article,store.published())):send(res,404,blogNotFound());
    }
    const sessionId=readCookie(req,SESSION);
    const session=sessionId&&store.session(sessionId);

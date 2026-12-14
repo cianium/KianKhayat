@@ -6,3 +6,6 @@ studio/*
 !studio/*.mjs
 !studio/studio.css
 !studio/studio-ui.js
+
+!studio/blog.css
+!studio/blog-ui.js

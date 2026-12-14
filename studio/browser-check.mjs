@@ -8,6 +8,7 @@ import {AxeBuilder} from '@axe-core/playwright';
 import {openStore} from './store.mjs';
 import {createStudio} from './server.mjs';
 import {migrateLegacy} from './import-legacy.mjs';
+import {importLegacyArticles} from './blog-migration.mjs';
 const db=openStore(':memory:');
 migrateLegacy(new URL('../',import.meta.url).pathname,db);
 db.pin('browser-test-owner');
@@ -17,7 +18,8 @@ const upstream=createStudio({owner:'fixture@gmail.com',subject:''},db);
 const listen=s=>new Promise(resolve=>s.listen(0,'127.0.0.1',resolve));
 await listen(upstream);
 const proxy=http.createServer((req,res)=>{
- const headers={...req.headers,host:'manage.kiankhayat.me'};
+ const headers={...req.headers,host:req.headers['x-studio-test-blog']==='1'?'blog.kiankhayat.me':'manage.kiankhayat.me'};
+ delete headers['x-studio-test-blog'];
  if(headers['x-studio-test-session']==='fixture')headers.cookie='__Host-studio-session='+session;
  delete headers['x-studio-test-session'];
  if(headers.origin==='http://127.0.0.1:'+proxy.address().port)headers.origin='https://manage.kiankhayat.me';
@@ -126,6 +128,42 @@ try{
    assert.deepEqual(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],mode+' '+path);
   }
  }
+ await importLegacyArticles(db);
+ const group=db.list().filter(a=>a.translation_group==='legacy-learning-german-as-a-developer-a-systems-approach');
+ for(const a of group.filter(r=>['en','fa'].includes(r.language)))db.save({...db.find(a.id),status:'published'},a.id,a.revision,'browser-test');
+ const blogContext=await browser.newContext({viewport:{width:390,height:844},colorScheme:'light',extraHTTPHeaders:{'x-studio-test-blog':'1'}});
+ const journal=await blogContext.newPage();
+ await journal.goto(origin+'/?ui=fa');
+ assert.equal(await journal.locator('html').getAttribute('dir'),'rtl');
+ assert.equal(await journal.locator('.journal-card').count(),2);
+ await journal.locator('select[name=lang]').selectOption('fa');
+ await journal.getByRole('button',{name:'اعمال فیلتر'}).click();
+ await journal.waitForURL(/lang=fa/);
+ assert.equal(await journal.locator('.journal-card').count(),1);
+ await journal.locator('.journal-card h2 a').click();
+ await journal.locator('.journal-toc').waitFor();
+ assert.equal(await journal.locator('.translation-nav a').count(),2);
+ assert.equal(await journal.locator('.translation-nav a[hreflang=de]').count(),0);
+ await journal.screenshot({path:'studio-test-results/blog-article-fa.png',fullPage:true});
+ for(const width of [320,390,1440]){
+  await journal.setViewportSize({width,height:900});
+  assert.ok(await journal.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Blog detail overflow at '+width);
+ }
+ await journal.locator('[data-theme-toggle]').click();
+ await journal.locator('html[data-theme=dark]').waitFor();
+ await journal.locator('.translation-nav a[hreflang=en]').click();
+ assert.equal(await journal.locator('html').getAttribute('dir'),'ltr');
+ await journal.goto(origin+'/?ui=en');
+ await journal.screenshot({path:'studio-test-results/blog-home-dark.png',fullPage:true});
+ for(const path of ['/?ui=en','/fa/learning-german-as-a-developer-a-systems-approach/']){
+  await journal.goto(origin+path);
+  for(const mode of ['dark','light']){
+   if(await journal.locator('html').getAttribute('data-theme')!==mode)await journal.locator('[data-theme-toggle]').click();
+   const result=await new AxeBuilder({page:journal}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+   assert.deepEqual(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],mode+' '+path);
+  }
+ }
+ await blogContext.close();
  assert.deepEqual(errors,[]);
  await context.close();
  console.log('Studio browser checks passed.');

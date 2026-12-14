@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {articleInput} from './core.mjs';
 import {formats,assetPattern,referencedAssets} from './article-format.mjs';
 import {mediaType} from './catalog.mjs';
-const columns={format:"TEXT NOT NULL DEFAULT 'plain'",category:"TEXT NOT NULL DEFAULT ''",tags:"TEXT NOT NULL DEFAULT ''",seo_title:"TEXT NOT NULL DEFAULT ''",seo_description:"TEXT NOT NULL DEFAULT ''",translation_group:"TEXT NOT NULL DEFAULT ''",cover:"TEXT NOT NULL DEFAULT ''",cover_alt:"TEXT NOT NULL DEFAULT ''",scheduled_at:"TEXT",revision:"INTEGER NOT NULL DEFAULT 1"};
+const columns={format:"TEXT NOT NULL DEFAULT 'plain'",category:"TEXT NOT NULL DEFAULT ''",tags:"TEXT NOT NULL DEFAULT ''",seo_title:"TEXT NOT NULL DEFAULT ''",seo_description:"TEXT NOT NULL DEFAULT ''",translation_group:"TEXT NOT NULL DEFAULT ''",cover:"TEXT NOT NULL DEFAULT ''",cover_alt:"TEXT NOT NULL DEFAULT ''",scheduled_at:"TEXT",revision:"INTEGER NOT NULL DEFAULT 1",original_date:"TEXT NOT NULL DEFAULT ''",original_published_at:"TEXT NOT NULL DEFAULT ''",original_updated_at:"TEXT NOT NULL DEFAULT ''"};
 export function editorialInput(form,{preview=false}={}){
  const action=form.get('status')||'draft';
  if(!['draft','published','scheduled'].includes(action))throw Error('Invalid status');
@@ -36,6 +36,7 @@ export function initArticles(db){
    "CREATE TABLE IF NOT EXISTS article_revisions(article_id INTEGER NOT NULL REFERENCES articles(id),revision INTEGER NOT NULL,payload TEXT NOT NULL,actor TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(article_id,revision));"+
    "CREATE TABLE IF NOT EXISTS article_workspaces(article_id INTEGER PRIMARY KEY REFERENCES articles(id),base_revision INTEGER NOT NULL,payload TEXT NOT NULL,updated_at TEXT NOT NULL);"+
    "CREATE TABLE IF NOT EXISTS article_assets(article_id INTEGER NOT NULL REFERENCES articles(id),sha TEXT NOT NULL,bytes BLOB NOT NULL,PRIMARY KEY(article_id,sha));");
+  db.exec("CREATE TABLE IF NOT EXISTS article_legacy_groups (source_key TEXT PRIMARY KEY, digest TEXT NOT NULL, imported_at TEXT NOT NULL)");
   for(const row of db.prepare('SELECT a.* FROM articles a WHERE NOT EXISTS(SELECT 1 FROM article_revisions r WHERE r.article_id=a.id AND r.revision=a.revision)').all())snapshot(row,'migration');
  });
  const asset=(id,sha)=>db.prepare('SELECT bytes FROM article_assets WHERE article_id=? AND sha=?').get(id,sha);
@@ -57,7 +58,7 @@ export function initArticles(db){
   if(id&&expected!==undefined&&old.revision!==expected)throw Error('Revision conflict');
   if(old?.published_at&&(a.slug!==old.slug||a.language!==old.language))throw Error('Published URLs cannot be changed');
   if(a.scheduled_at&&old?.status==='published')throw Error('Unpublish before scheduling');
-  const now=new Date().toISOString(),data={...Object.fromEntries(Object.keys(columns).filter(k=>k!=='revision').map(k=>[k,k==='scheduled_at'?null:k==='format'?'plain':''])),...a};
+  const now=new Date().toISOString(),data={...Object.fromEntries(Object.keys(columns).filter(k=>k!=='revision').map(k=>[k,k==='scheduled_at'?null:k==='format'?'plain':''])),...a,...(old?{original_date:old.original_date,original_published_at:old.original_published_at,original_updated_at:old.original_updated_at}:{})};
   checkAssets({...data,id});
   const names=['language','slug','title','summary','body','status','published_at','updated_at',...Object.keys(columns).filter(k=>k!=='revision')];
   const values=names.map(k=>k==='published_at'?(old?.published_at||(a.status==='published'?now:null)):k==='updated_at'?now:data[k]);
@@ -69,8 +70,28 @@ export function initArticles(db){
  });
  return {
   find,save,publishDue,workspace,
+  importLegacyGroup:(key,digest,variants)=>transact(()=>{
+   const prior=db.prepare('SELECT digest FROM article_legacy_groups WHERE source_key=?').get(key);
+   if(prior){if(prior.digest!==digest)throw Error('Legacy group changed; manual review required');return 0}
+   for(const v of variants){
+    if(db.prepare('SELECT id FROM articles WHERE language=? AND slug=?').get(v.language,v.slug))throw Error('Article URL collision: '+v.language+'/'+v.slug);
+    const now=new Date().toISOString();
+    const names=['language','slug','title','summary','body','status','updated_at','format','category','tags','seo_title','seo_description','translation_group','cover_alt','original_date','original_published_at','original_updated_at'];
+    const values=names.map(k=>k==='status'?'draft':k==='updated_at'?now:k==='format'?'html':v[k]||'');
+    const id=Number(db.prepare('INSERT INTO articles('+names.join(',')+') VALUES('+names.map(()=>'?').join(',')+')').run(...values).lastInsertRowid);
+    if(v.coverBytes){
+     if(mediaType(v.coverBytes)!=='image/webp')throw Error('Invalid imported cover');
+     const sha=createHash('sha256').update(v.coverBytes).digest('hex');
+     db.prepare('INSERT INTO article_assets VALUES(?,?,?)').run(id,sha,v.coverBytes);
+     db.prepare('UPDATE articles SET cover=? WHERE id=?').run('/article-media/'+id+'/'+sha+'.webp',id);
+    }
+    snapshot(find(id),'legacy-import');
+   }
+   db.prepare('INSERT INTO article_legacy_groups VALUES(?,?,?)').run(key,digest,new Date().toISOString());
+   return variants.length;
+  }),
   list:()=>db.prepare('SELECT id,language,slug,title,summary,status,published_at,updated_at,scheduled_at,category,tags,translation_group,revision FROM articles ORDER BY updated_at DESC,id DESC').all(),
-  published:()=>db.prepare("SELECT id,language,slug,title,summary,published_at,category,tags,translation_group,cover,cover_alt FROM articles WHERE status='published' ORDER BY published_at DESC,id DESC").all(),
+  published:()=>db.prepare("SELECT id,language,slug,title,summary,published_at,category,tags,translation_group,cover,cover_alt,original_date,original_published_at,original_updated_at FROM articles WHERE status='published' ORDER BY published_at DESC,id DESC").all(),
   publicArticle:(language,slug)=>db.prepare("SELECT * FROM articles WHERE language=? AND slug=? AND status='published'").get(language,slug),
   history:id=>db.prepare('SELECT revision,actor,at FROM article_revisions WHERE article_id=? ORDER BY revision DESC').all(id),
   version:(id,rev)=>{const row=db.prepare('SELECT payload FROM article_revisions WHERE article_id=? AND revision=?').get(id,rev);return row&&JSON.parse(row.payload)},

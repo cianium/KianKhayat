@@ -46,3 +46,9 @@ Private creation, editing, search by title/issuer, category/status filters, arch
 ## V10.7 Article Studio
 
 Additive article schema migration preserves prior plaintext. Markdown subset and sanitized HTML source with formatting toolbar, private preview, category/tags, SEO fields, translation group, cover/inline images, revision history and recovery. Server autosave starts after initial manual save, in separate private workspace; it does not overwrite published content. Schedule uses UTC and is materialized on the first application request after the due time. Only referenced images of published articles are publicly served; other assets remain private. Markdown is a bounded subset, not a full CommonMark parser or WYSIWYG. Legacy article migration and blog translation navigation/SEO are later milestones.
+
+## V10.8 multilingual blog
+
+Public blog has an independent editorial layout based on the portfolio palette, local theme switch, server-side search, language/category/tag filtering and pagination, published-only translations and related articles, heading outline and copy-link control. UI strings in English, German and Persian; other article languages display with the appropriate text direction and English UI fallback. No external frontend assets.
+
+After the V10.2 catalog import and a consistent backup, run `docker compose exec studio node /app/blog-migration.mjs` in studio. The command stages all original/translated articles as private drafts, never publishes or overwrites edits, preserves original date strings and precise source dates separately, and transfers the existing cover. Each source group is transactional and idempotent; URL collisions or changed source stop the import for manual review. Review and explicitly publish individual variants in Article Studio. Existing portfolio URLs remain unchanged until integration and SEO stages.
