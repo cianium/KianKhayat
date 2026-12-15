@@ -205,3 +205,29 @@ test('privacy policy and shared footer support all locales, themes and mobile wi
   await expect(page.locator('footer.site-footer .footer-languages a')).toHaveCount(3);
  }
 });
+
+test('original ball loader and direct mobile blog navigation are preserved in all locales',async({page})=>{
+ test.setTimeout(60000);
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.route('https://blog.kiankhayat.me/**',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Journal</title><p>Journal reader</p>'}));
+ for(const [lang,port] of [['en',4322],['de',4323],['fa',4324]] as const){
+  const origin='http://127.0.0.1:'+port;
+  const response=await page.goto(origin+'/articles/');
+  const html=await response!.text();
+  expect(html).toContain('class="ball"');
+  expect(html).toContain('class="shadow"');
+  await expect(page.locator('#page-loader')).toHaveCount(0);
+  await expect(page.locator('.nav-links a[data-nav=articles]')).toHaveAttribute('href','/articles/');
+  await expect(page.locator('footer a[data-nav=articles]')).toHaveAttribute('href','/articles/');
+  const link=page.locator('#mobile-menu a[data-nav=articles]');
+  await expect(link).toHaveAttribute('href','https://blog.kiankhayat.me/?ui='+lang+'&lang=');
+  await page.locator('#ham-btn').click();
+  await link.click();
+  const url=new URL(page.url());
+  expect(url.origin).toBe('https://blog.kiankhayat.me');
+  expect(url.searchParams.get('ui')).toBe(lang);
+  expect(url.searchParams.has('lang')).toBe(true);
+  expect(url.searchParams.get('theme')).toMatch(/^(light|dark)$/);
+ }
+});

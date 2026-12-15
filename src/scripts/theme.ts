@@ -24,7 +24,7 @@ export function initTheme() {
     const link=event.target.closest<HTMLAnchorElement>('a[href]');if(!link)return;
     const url=new URL(link.href,location.href);
     if(url.origin!=='https://blog.kiankhayat.me')return;
-    if(!/^\/(?:journal|saved)\/$|^\/[A-Za-z0-9-]+\/[a-z0-9-]+\/$/.test(url.pathname))return;
+    if(!(url.pathname==='/'&&url.searchParams.has('lang'))&&!/^\/(?:journal|saved)\/$|^\/[A-Za-z0-9-]+\/[a-z0-9-]+\/$/.test(url.pathname))return;
     url.searchParams.set('theme',document.documentElement.dataset.theme||'light');
     url.searchParams.set('ui',document.documentElement.lang);link.href=url.href;
   });
