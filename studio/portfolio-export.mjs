@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url';
 import sharp from 'sharp';
 import {openStore} from './store.mjs';
 import {mediaType} from './catalog.mjs';
+import {assetPattern} from './article-format.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const slug=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const uploads=/^uploads\/([a-f0-9]{64})\.(webp|pdf)$/;
@@ -94,7 +95,13 @@ export async function exportPortfolio(store,id,directory){
     write('src/content/'+folder+'/'+r.key+'.json',json(data));
    }
   }
-  const articles=p.posts.map(a=>{if(!slug.test(a.slug)||a.slug.length>100)throw Error('Invalid article URL');return {...select(a,['title','summary','category','published_at','original_date','original_published_at']),language:canonicalLanguage(a.language),slug:a.slug}});
+  const articles=p.posts.map(a=>{
+   if(!slug.test(a.slug)||a.slug.length>100)throw Error('Invalid article URL');
+   const data={...select(a,['title','summary','category','published_at','original_date','original_published_at','tags','featured']),language:canonicalLanguage(a.language),slug:a.slug};
+   for(const key of ['cover','cover_mobile'])if(a[key]){const match=String(a[key]).match(assetPattern);if(!match||match[3]!=='webp')throw Error('Invalid public article cover');data[key]=a[key];}
+   if(data.cover&&a.cover_alt!==undefined)data.cover_alt=string(a.cover_alt,300);
+   return data;
+  });
   const legacyRedirects={};
   for(const [key,value] of Object.entries(p.legacyRedirects||{})){
    if(!slug.test(key)||key.length>100||value.slug!==key||!articles.some(a=>a.slug===key&&a.language===value.language))throw Error('Invalid legacy migration mapping');

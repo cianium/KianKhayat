@@ -29,7 +29,10 @@ try{
  const cert='studio-fixture-diploma';
  store.catalog.save('certificate',cert,{slug:cert,order:99,name:'Studio fixture diploma',issuer:'Synthetic issuer',date:'Jan 2026',category:'studio',description:'Synthetic document',emoji:'🎓',translations:{de:{name:'Testzertifikat',issuer:'Testinstitut',date:'Jan. 2026',description:'Synthetisches Dokument',category:'studio'},fa:{name:'مدرک آزمایشی',issuer:'مؤسسه آزمایشی',date:'ژانویه ۲۰۲۶',description:'مدرک آزمایشی',category:'studio'}}},'draft',0,'ci');
  store.catalog.replaceCertificateMedia(cert,'image',img,1,'ci');
- store.save({language:'en',slug:'public-studio-fixture',title:'Studio published fixture',summary:'Public integration summary',body:'Published article body',status:'published'});
+ const publicId=store.save({language:'en',slug:'public-studio-fixture',title:'Studio published fixture',summary:'Public integration summary',body:'Published article body',status:'draft'});
+ const publicCover=store.addAsset(publicId,img,store.find(publicId).revision,'image/webp');
+ const publicArticle=store.find(publicId);
+ store.save({...publicArticle,cover:publicCover,cover_alt:'Published fixture cover',status:'published'},publicId,publicArticle.revision,'ci');
  store.save({language:'en',slug:'private-studio-fixture',title:'Private fixture',summary:'PRIVATE_FIXTURE_SECRET',body:'Private integration body',status:'draft'});
  await importLegacyArticles(store);
  const legacy=store.list().find(a=>a.slug==='learning-german-as-a-developer-a-systems-approach'&&a.language==='en');

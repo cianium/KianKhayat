@@ -15,7 +15,7 @@ test('XML and social data preserve escaping, dates and canonical article identit
  assert.equal(publicationDate({...legacy,original_published_at:'2025-04-03'}),'2025-04-03');
  const alt={...a,id:2,language:'fa',slug:'persian'};
  const sm=new DOMParser().parseFromString(sitemap([a,alt]),'text/xml');
- assert.equal(sm.querySelectorAll('url').length,3);
+ assert.equal(sm.querySelectorAll('url').length,2);
  assert.equal(sm.getElementsByTagName('xhtml:link').length,4);
  const rss=new DOMParser().parseFromString(feed([a,alt],'en'),'text/xml');
  assert.equal(rss.querySelectorAll('item').length,1);

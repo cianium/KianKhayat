@@ -217,7 +217,7 @@ try{
  for(const a of group.filter(r=>['en','fa'].includes(r.language)))db.save({...db.find(a.id),status:'published'},a.id,a.revision,'browser-test');
  const blogContext=await browser.newContext({viewport:{width:390,height:844},colorScheme:'light',extraHTTPHeaders:{'x-studio-test-blog':'1'}});
  const journal=await blogContext.newPage();
- await journal.goto(origin+'/?ui=fa');
+ await journal.goto(origin+'/journal/?ui=fa');
  assert.equal(await journal.locator('html').getAttribute('dir'),'rtl');
  assert.equal(await journal.locator('.journal-card').count(),2);
  await journal.locator('select[name=lang]').selectOption('fa');
@@ -238,9 +238,9 @@ try{
  await journal.locator('html[data-theme=dark]').waitFor();
  await journal.locator('.translation-nav a[hreflang=en]').click();
  assert.equal(await journal.locator('html').getAttribute('dir'),'ltr');
- await journal.goto(origin+'/?ui=en');
+ await journal.goto(origin+'/journal/?ui=en');
  await journal.screenshot({path:'studio-test-results/blog-home-dark.png',fullPage:true});
- for(const path of ['/?ui=en','/saved/?ui=en','/fa/learning-german-as-a-developer-a-systems-approach/']){
+ for(const path of ['/journal/?ui=en','/saved/?ui=en','/fa/learning-german-as-a-developer-a-systems-approach/']){
   await journal.goto(origin+path);
   for(const mode of ['dark','light']){
    if(await journal.locator('html').getAttribute('data-theme')!==mode)await journal.locator('[data-theme-toggle]').click();

@@ -29,7 +29,7 @@ export function socialMetadata({title,description,canonical,language,article}){
 export function sitemap(rows){
  const groups=new Map();
  for(const a of rows){if(a.translation_group){const group=groups.get(a.translation_group)||[];group.push(a);groups.set(a.translation_group,group)}}
- return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>'+BLOG+'/</loc></url>'+rows.map(a=>{
+ return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'+rows.map(a=>{
   const last=modifiedDate(a),group=groups.get(a.translation_group)||[a];
   return '<url><loc>'+xml(url(a))+'</loc>'+(last?'<lastmod>'+xml(last)+'</lastmod>':'')+group.map(r=>'<xhtml:link rel="alternate" hreflang="'+xml(r.language)+'" href="'+xml(url(r))+'"/>').join('')+'</url>';
  }).join('')+'</urlset>';

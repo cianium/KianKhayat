@@ -6,6 +6,7 @@ import {openStore} from './store.mjs';
 import {cookie,readCookie,equal,challenge,ownerAllowed,articleInput,formBody} from './core.mjs';
 import * as view from './views.mjs';
 import {blogHome,blogDetail,blogNotFound,blogSaved} from './blog.mjs';
+import {archiveRequest,portfolioArticles,portfolioOrigins,publicIndexEntry} from './blog-index.mjs';
 import {sitemap,feed,robots} from './blog-seo.mjs';
 import {editorialInput} from './articles.mjs';
 import {prepareVideo,MAX_VIDEO,sendMedia} from './video.mjs';
@@ -82,7 +83,19 @@ export function createStudio(config,store){
     }
     if(path==='/saved'){res.writeHead(308,{Location:'/saved/'+url.search});return res.end()}
     if(path==='/saved/')return send(res,200,blogSaved(store.published(),url.searchParams));
-    if(path==='/')return send(res,200,blogHome(store.published(),url.searchParams));
+    if(path==='/public/articles.json'){
+     const origin=req.headers.origin;
+     res.setHeader('Vary','Origin');
+     if(typeof origin==='string'&&Object.values(portfolioOrigins).includes(origin))res.setHeader('Access-Control-Allow-Origin',origin);
+     res.setHeader('Cache-Control','no-store');
+     res.setHeader('X-Robots-Tag','noindex');
+     return send(res,200,JSON.stringify({version:1,articles:store.published().map(publicIndexEntry)}),'application/json; charset=utf-8');
+    }
+    if(path==='/'&&!archiveRequest(url.searchParams)){
+     res.writeHead(302,{Location:portfolioArticles(url.searchParams.get('ui')||'en')});return res.end();
+    }
+    if(path==='/journal'){res.writeHead(308,{Location:'/journal/'+url.search});return res.end()}
+    if(path==='/journal/'||path==='/')return send(res,200,blogHome(store.published(),url.searchParams));
     const match=path.match(/^\/([A-Za-z0-9-]{1,35})\/([a-z0-9-]{1,100})\/?$/);
     const article=match&&store.publicArticle(match[1],match[2]);
     if(article&&!path.endsWith('/')){res.writeHead(308,{Location:path+'/'});return res.end()}

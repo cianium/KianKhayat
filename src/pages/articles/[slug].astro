@@ -1,6 +1,7 @@
 ---
 import {getCollection,type CollectionEntry} from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
+import ArticleCover from '../../components/ArticleCover.astro';
 import {siteLanguage} from '../../data/sites';
 import {ui} from '../../data/interface';
 import {articlePath,localizeArticle,articleDate,articleOutline,articleDirection} from '../../data/articles';
@@ -17,13 +18,14 @@ const others=(await getCollection('articles',({data})=>!data.draft&&data.slug!==
   article={{headline:article.title,publishedAt:source.publishedAt,categories:article.categories,language:article.language,updatedAt:article.updatedAt}}>
   <main id="page-article" class="page active">
     <article class="container article-detail" data-no-translate lang={article.language} dir={articleDirection(article)}>
+      <progress class="static-reading-progress" data-static-reading-progress max="100" value="0" aria-label={ui('readingProgress',siteLanguage)} hidden/>
       <a class="project-link" href="/articles/"><span aria-hidden="true">{siteLanguage==='fa'?'→':'←'}</span> {ui('allArticles',siteLanguage)}</a>
       <header class="article-detail-header">
         <div class="article-cats">{article.categories.map(category=><span class="article-cat">{category}</span>)}</div>
         <h1>{article.title}</h1>
         <p class="article-deck">{article.summary}</p>
         <div class="article-meta"><span>Kian Khayat</span><time datetime={articleDate(source)}>{article.date}</time><span>{article.readTime}</span></div>
-        {source.cover && <img class="article-cover" src={source.cover} alt={article.coverAlt||article.title} width="1440" height="810"/>}
+        <ArticleCover cover={source.cover} alt={article.coverAlt||article.title} category={article.categories[0]} detail/>
       </header>
       {article.toc && outline.headings.length>0 && <nav class="article-toc" aria-label={article.language==='fa'?'فهرست مطالب':article.language==='de'?'Inhalt':'Contents'}>
         <h2>{article.language==='fa'?'فهرست مطالب':article.language==='de'?'Inhalt':'Contents'}</h2>
@@ -33,6 +35,11 @@ const others=(await getCollection('articles',({data})=>!data.draft&&data.slug!==
         <h2 id="article-body-heading" class="visually-hidden">{ui('articleBody',siteLanguage)}</h2>
         <div class="article-content" set:html={outline.html}/>
       </section>
+      <section class="static-share-panel" lang={siteLanguage} dir={siteLanguage==='fa'?'rtl':'ltr'}>
+        <label>{ui('shareArticle',siteLanguage)}<input data-static-share-url readonly dir="ltr" value={Astro.url.href}/></label>
+        <button type="button" class="project-link" data-static-copy data-success={ui('linkCopied',siteLanguage)} data-error={ui('copyManually',siteLanguage)} hidden>{ui('shareArticle',siteLanguage)}</button>
+        <p data-static-share-status role="status"></p>
+      </section>
       <nav class="more-articles" aria-labelledby="more-articles-heading">
         <h2 id="more-articles-heading">{ui('moreArticles',siteLanguage)}</h2>
         <ul>{others.map(({data})=><li lang={data.language} dir={articleDirection(data)}><a href={articlePath(data.slug)}>{localizeArticle(data).title}</a></li>)}</ul>
@@ -40,4 +47,8 @@ const others=(await getCollection('articles',({data})=>!data.draft&&data.slug!==
       </nav>
     </article>
   </main>
+<script>
+  import {initStaticReader} from '../../scripts/article-reader';
+  initStaticReader();
+</script>
 </Layout>

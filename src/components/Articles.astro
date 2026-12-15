@@ -3,13 +3,18 @@ import {getCollection} from 'astro:content';
 import {siteLanguage} from '../data/sites';
 import {ui} from '../data/interface';
 import {articlePath,localizeArticle,articleDirection} from '../data/articles';
+import {journalLanguage} from '../data/journal-index';
+import ArticleCover from './ArticleCover.astro';
 const articles=(await getCollection('articles',({data})=>!data.draft)).sort((a,b)=>a.data.order-b.data.order).map(a=>localizeArticle(a.data));
 ---
-{articles.map((a,i)=><article class="article-card fade-up" data-no-translate lang={a.language} dir={articleDirection(a)}>
-  <div class="article-num">{String(i+1).padStart(2,'0')}</div>
-  <div class="article-main"><div class="article-cats">{a.categories.map((c:string)=><span class="article-cat">{c}</span>)}</div>
-    <h2 class="article-title"><a href={articlePath(a.slug)}>{a.title}</a></h2><div class="article-summary">{a.summary}</div><div class="article-meta"><span>{a.date}</span><span>{a.readTime}</span></div>
-    <button type="button" class="quick-read project-link" data-article={a.slug} lang={siteLanguage}>{ui('quickRead',siteLanguage)}</button>
-  </div><div class="article-arrow" aria-hidden="true">→</div>
+{articles.map((a,i)=><article class="article-card editorial-card fade-up" data-no-translate lang={a.language} dir={articleDirection(a)} data-article-filter-card data-language={a.language} data-search={[a.title,a.summary,...a.categories,journalLanguage(a.language,siteLanguage)].join(' ')}>
+  <a class="editorial-cover-link" href={articlePath(a.slug)} tabindex="-1" aria-hidden="true"><ArticleCover cover={a.cover} alt={a.coverAlt||a.title} category={a.categories[0]}/></a>
+  <div class="article-main editorial-copy">
+    <div class="editorial-meta-row"><span class="article-num">{String(i+1).padStart(2,'0')}</span><div class="article-cats"><span class="article-cat">{journalLanguage(a.language,siteLanguage)}</span>{a.categories.map((c:string)=><span class="article-cat">{c}</span>)}</div><span class="article-arrow" aria-hidden="true">→</span></div>
+    <h2 class="article-title"><a href={articlePath(a.slug)}>{a.title}</a></h2>
+    <div class="article-summary">{a.summary}</div>
+    <div class="article-meta"><span>{a.date}</span><span>{a.readTime}</span></div>
+    <div class="editorial-actions"><a class="project-link primary" href={articlePath(a.slug)} lang={siteLanguage}>{ui('readArticle',siteLanguage)} <span aria-hidden="true">↗</span></a><button type="button" class="quick-read project-link" data-article={a.slug} lang={siteLanguage}>{ui('quickRead',siteLanguage)}</button></div>
+  </div>
 </article>)}
 <script type="application/json" id="article-data" set:html={JSON.stringify(articles).replace(/</g,'\\u003c')} />

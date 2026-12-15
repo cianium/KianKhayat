@@ -82,3 +82,9 @@ Measure actual idle/peak RAM, CPU, disk, latency and browser Core Web Vitals. Su
 ## 5. Residual audit risk
 
 The V10.11 npm audit passed the high severity gate but reported Moderate advisories for Astro and css-what. Astro is used for static builds, not the Studio HTTP routing or an SSR/image server; that reduces relevance of the reported Astro Node adapter issue but does not constitute a complete risk assessment. Review the advisory paths and patch with a compatible lockfile and full regression testing before live approval. Do not use npm audit fix --force blindly. The runtime smoke failure has a more diagnostic direct HTTP probe in this release; the new CI must verify the fix. No performance benchmark or independent penetration test has been completed.
+
+### Mission 02: unified article index
+
+The Studio runtime now redirects the bare blog root (HTTP 302) to the English portfolio /articles/ route; explicit ?ui=fa or ?ui=de selects the corresponding site. Existing article URLs /<language>/<slug>/, /saved/, RSS, media and sitemap remain on the blog host. The server-rendered searchable archive is /journal/; old filter URLs at /?q=... remain supported. No Nginx catch-all redirect is needed or permitted, because it would break deep links and the public catalog.
+
+Deploy both the reviewed Studio image and the three portfolio builds together. Verify the three root redirect targets, one published article, its cover and /journal/, /saved/, /rss.xml, /sitemap.xml and /public/articles.json. The latter is a read-only published metadata endpoint; only the three portfolio origins receive CORS permission. The public listing refreshes through it and retains the approved snapshot/local archive if unavailable. The blog root should return 302, not 200; /healthz and /journal/ should return 200. No manual publication or migration of drafts is required.

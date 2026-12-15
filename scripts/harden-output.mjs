@@ -18,7 +18,7 @@ for(const locale of locales) {
   }
   const policy=["default-src 'none'","base-uri 'none'",`script-src 'self' ${[...hashes].join(' ')}`,"script-src-attr 'none'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com","font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' https: data:","connect-src 'self' https://api.emailjs.com https://github-contributions-api.jogruber.de",
+    "img-src 'self' https: data:","connect-src 'self' https://api.emailjs.com https://github-contributions-api.jogruber.de https://blog.kiankhayat.me",
     "object-src 'self'","frame-src 'self'","manifest-src 'self'","form-action 'none'"].join('; ');
   for(const file of pages) {
     const {document}=parseHTML(fs.readFileSync(file,'utf8'));
