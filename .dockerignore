@@ -9,3 +9,5 @@ studio/*
 
 !studio/blog.css
 !studio/blog-ui.js
+
+!studio/writer-ui.js

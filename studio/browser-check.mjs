@@ -172,6 +172,7 @@ try{
  assert.equal(await journal.locator('.journal-card').count(),1);
  await journal.locator('.journal-card h2 a').click();
  await journal.locator('.journal-toc').waitFor();
+ const bookmark=journal.locator('[data-reader-bookmark]');await bookmark.waitFor();await bookmark.click();assert.equal(await bookmark.getAttribute('aria-pressed'),'true');await journal.reload();await bookmark.waitFor();assert.equal(await bookmark.getAttribute('aria-pressed'),'true');await bookmark.click();assert.equal(await bookmark.getAttribute('aria-pressed'),'false');assert.ok(await journal.locator('[data-reader-progress]').isVisible());
  assert.equal(await journal.locator('.translation-nav a').count(),2);
  assert.equal(await journal.locator('.translation-nav a[hreflang=de]').count(),0);
  await journal.screenshot({path:'studio-test-results/blog-article-fa.png',fullPage:true});
