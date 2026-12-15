@@ -174,3 +174,34 @@ test('contact has one horizontal icon-only row, original destinations and workin
   await expect(icons.first()).toHaveAttribute('href','mailto:cian@kiankhayat.me');
  }
 });
+
+test('privacy policy and shared footer support all locales, themes and mobile widths',async({page})=>{
+ test.setTimeout(90000);
+ for(const [lang,port] of [['en',4322],['de',4323],['fa',4324]] as const){
+  const origin='http://127.0.0.1:'+port;
+  await ready(page,origin+'/privacy/');
+  await expect(page.locator('.privacy-toc a')).toHaveCount(9);
+  await expect(page.locator('.privacy-date')).toHaveAttribute('datetime','2026-12-16');
+  await expect(page.locator('.privacy-section')).toHaveCount(9);
+  await expect(page.locator('.privacy-providers a')).toHaveCount(2);
+  const footer=page.locator('footer.site-footer');
+  await expect(footer.locator('.footer-links a')).toHaveCount(6);
+  await expect(footer.locator('.footer-socials a')).toHaveCount(6);
+  await expect(footer.locator('.footer-languages a[aria-current=true]')).toHaveAttribute('lang',lang);
+  for(const width of [320,390,1280]){
+   await page.setViewportSize({width,height:844});
+   for(const theme of ['light','dark']){
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await expect(footer.locator('.footer-top')).toBeVisible();
+   }
+  }
+  await page.locator('.privacy-toc a[href="#rights"]').click();
+  await expect(page).toHaveURL(/#rights$/);
+  await footer.locator('.footer-top').click();
+  await expect(page).toHaveURL(/#site-top$/);
+  await footer.locator('.footer-links a[href="/certificates/"]').click();
+  await expect(page).toHaveURL(origin+'/certificates/');
+  await expect(page.locator('footer.site-footer .footer-languages a')).toHaveCount(3);
+ }
+});

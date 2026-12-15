@@ -12,6 +12,7 @@ import '../styles/design.css';
 import '../styles/work.css';
 import '../styles/articles.css';
 import '../styles/credentials.css';
+import '../styles/privacy-footer.css';
 interface Props { page: string; title?: string; description?: string; image?: string; article?: {headline:string;publishedAt?:string;categories:string[];language?:string;updatedAt?:string} }
 const {page,title,description,image,article} = Astro.props;
 ---
@@ -27,7 +28,7 @@ const {page,title,description,image,article} = Astro.props;
       } catch { document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
     </script>
   </head>
-  <body data-page={page}>
+  <body id="site-top" data-page={page}>
     <Loader />
     <Header page={page}/>
     <slot />
