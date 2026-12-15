@@ -58,7 +58,15 @@ for(const [lang,origin] of Object.entries(sites)) {
   }
   for(const draft of all.filter(article=>article.draft)) {
     assert(!fs.existsSync(`${output}/${lang}/articles/${draft.slug}/index.html`));
-    for(const file of ['rss.xml','sitemap.xml','articles/index.html','index.html'])assert(!read(file).includes(draft.slug),`Draft leaked into ${lang}/${file}`);
+    // A separately published Studio migration can legitimately use the same slug.
+    const target=migrated(draft);
+    for(const file of ['rss.xml','sitemap.xml','articles/index.html','index.html']){
+      let source=read(file);
+      if(file==='articles/index.html'&&target&&studio.articles.some(a=>a.slug===draft.slug&&a.language===studio.legacyRedirects[draft.slug].language)){
+        source=source.replaceAll('href="'+target+'"','');
+      }
+      assert(!source.includes(draft.slug),`Draft leaked into ${lang}/${file}`);
+    }
   }
 }
 const report={passed:true,articlePages:checked,feeds:3,draftsExcluded:all.filter(article=>article.draft).length,checks:['original-language body and summary on every site','automatic or legacy manual reading times','real index links','Article structured data','RSS discovery','original-language RSS and canonical GUIDs','no invented publication dates','draft exclusion']};
