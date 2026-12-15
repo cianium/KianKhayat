@@ -146,6 +146,17 @@ try{
  assert.equal(await page.locator('[data-cover-preview=cover_video]').getAttribute('poster'),coverPath);
  await page.locator('input[name=cover_video_label]').fill('Fixture video');
  await page.screenshot({path:'studio-test-results/writer-covers-mobile.png',fullPage:true});
+ await page.locator('[data-writer-tab=write]').click();
+ const source=page.locator('textarea[name=body]');
+ await source.fill('قبل\n'+'پاراگراف\n'.repeat(100)+'بعد');
+ await source.evaluate(el=>{el.focus();el.setSelectionRange(3,3);window.scrollTo(0,el.getBoundingClientRect().top+scrollY+320)});
+ assert.ok(Math.abs((await page.locator('[data-format-toolbar]').boundingBox()).y)<2);
+ for(const type of ['insert','video']){
+  await page.locator('[data-open-media]').click();
+  page.once('dialog',dialog=>dialog.accept('شرح'));
+  await page.locator('dialog[open] [data-asset-'+type+']').first().click();
+ }
+ assert.match(await source.inputValue(),/^قبل[\s\S]*<img [\s\S]*<video [\s\S]*پاراگراف/);
  const mediaSave=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/articles/'+visual.id));
  await page.getByRole('button',{name:'ذخیره پیش‌نویس',exact:true}).click();
  assert.equal((await mediaSave).status(),303);

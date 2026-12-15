@@ -34,7 +34,7 @@
     "Learning"
   ],
   "body": "<h3>Introduction</h3><p>Language acquisition and software engineering share a fundamental architecture: both are hierarchical systems built from composable primitives.</p><blockquote>A language is not memorized — it is compiled, through exposure, iteration, and deliberate output.</blockquote><div class=\"article-ref\">References: UNESCO Language Learning Reports · Goethe Institut Methodology Research</div>",
-  "draft": false,
+  "draft": true,
   "readTime": "11 min read",
   "language": "en",
   "readingTimeMode": "manual",

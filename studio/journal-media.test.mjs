@@ -70,3 +70,11 @@ test('range and HEAD read only the required data after authorization',()=>{
  assert.equal(run('GET','bytes=2048-').status,416);assert.equal(reads.length,2);
  assert.equal(run('HEAD','bytes=0-31').status,206);assert.equal(reads.length,2);
 });
+
+test('Markdown inline MP4 keeps accessible labels and isolates other articles',()=>{
+ const path='/article-media/13/'+'a'.repeat(64)+'.mp4';
+ const post={id:13,format:'markdown',body:'قبل\n\n![دمو]('+path+')\n\nبعد'};
+ assert.match(articleHTML(post),/قبل[\s\S]*<video [^>]*aria-label="دمو"[\s\S]*بعد/);
+ assert.ok(referencedAssets(post).has(path));
+ assert.doesNotMatch(articleHTML({...post,id:14}),/<video/);
+});

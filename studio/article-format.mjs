@@ -10,6 +10,7 @@ function inline(source){
  for(const m of source.matchAll(pattern)){
   out+=esc(source.slice(last,m.index));last=m.index+m[0].length;
   if(m[1]!==undefined)out+='<code>'+esc(m[1])+'</code>';
+  else if(m[2]!==undefined&&m[3].endsWith('.mp4'))out+='<video src="'+esc(m[3])+'" aria-label="'+esc(m[2])+'"></video>';
   else if(m[2]!==undefined)out+='<img src="'+esc(m[3])+'" alt="'+esc(m[2])+'">';
   else if(m[4]!==undefined)out+=safeHref(m[5])?'<a href="'+esc(m[5])+'">'+esc(m[4])+'</a>':esc(m[0]);
   else if(m[6]!==undefined)out+='<strong>'+esc(m[6])+'</strong>';

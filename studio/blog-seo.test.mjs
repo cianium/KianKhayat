@@ -6,7 +6,7 @@ import {openStore} from './store.mjs';
 import {createStudio} from './server.mjs';
 import {sitemap,feed,publicationDate,socialMetadata} from './blog-seo.mjs';
 import {legacyRedirects,nginxRedirects} from './legacy-redirects.mjs';
-import {migrateLegacy} from './import-legacy.mjs';
+import {collectLegacy} from './import-legacy.mjs';
 import {importLegacyArticles} from './blog-migration.mjs';
 const a={id:1,language:'en',slug:'example',title:'A & B </script>',summary:'Summary < > &',category:'Engineering',tags:'AI',translation_group:'group',published_at:'2026-10-14T12:00:00.000Z',updated_at:'2026-10-20T12:00:00.000Z'};
 test('XML and social data preserve escaping, dates and canonical article identity',()=>{
@@ -36,7 +36,12 @@ test('XML and social data preserve escaping, dates and canonical article identit
 test('migration maps only published original-language imported articles; redirect paths are exact',async()=>{
  const store=openStore(':memory:');
  try{
-  migrateLegacy(new URL('../',import.meta.url).pathname,store);
+  // Simulate an originally published legacy URL independently of today's drafts.
+ const {records,media}=collectLegacy(new URL('../',import.meta.url).pathname);
+ const original=records.find(r=>r.key==='learning-german-as-a-developer-a-systems-approach');
+ original.data.draft=false;
+ original.raw=Buffer.from(JSON.stringify(original.data));
+ store.catalog.importBatch(records,media);
   await importLegacyArticles(store);
   const slug='learning-german-as-a-developer-a-systems-approach';
   const en=store.list().find(r=>r.slug===slug&&r.language==='en'),fa=store.list().find(r=>r.slug===slug&&r.language==='fa');

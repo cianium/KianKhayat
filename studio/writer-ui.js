@@ -143,10 +143,10 @@
     if(!videoPath(src))return;const label=window.prompt('توضیح ویدیو','');if(!label?.trim())return;const el=document.createElement('video');el.src=src;el.controls=true;el.playsInline=true;el.preload='none';el.setAttribute('aria-label',label.trim().slice(0,300));restore();document.execCommand('insertHTML',false,el.outerHTML+'<p><br></p>');
    }else if(kind==='table'){
     document.execCommand('insertHTML',false,'<table><thead><tr><th scope="col">عنوان</th><th scope="col">عنوان</th></tr></thead><tbody><tr><td>متن</td><td>متن</td></tr></tbody></table><p><br></p>');
-   }else if(kind==='heading'||kind==='quote'||kind==='code'){
-    document.execCommand('formatBlock',false,{heading:'h2',quote:'blockquote',code:'pre'}[kind]);
+   }else if(kind==='heading'||kind==='subheading'||kind==='quote'||kind==='code'){
+    document.execCommand('formatBlock',false,{heading:'h2',subheading:'h3',quote:'blockquote',code:'pre'}[kind]);
    }else if(kind==='list')document.execCommand('insertUnorderedList',false);
-   else if(['bold','italic','underline','undo','redo','insertOrderedList'].includes(kind))document.execCommand(kind,false);
+   else if(['bold','italic','underline','strikeThrough','insertHorizontalRule','undo','redo','insertOrderedList'].includes(kind))document.execCommand(kind,false);
    sync();
   };
   // Move to the first invalid section before the browser tries to focus a field.

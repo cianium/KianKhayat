@@ -5,24 +5,23 @@ import JournalIndexCard from "../components/JournalIndexCard.astro";
 import {ui} from '../data/interface';
 import {siteLanguage} from '../data/sites';
 import {studioPublic,journalURL} from '../data/studio-public';
+const [heading,byline]={
+ en:['The Journal','Kian Khayat'],fa:['یادداشت‌ها','کیان خیاط'],de:['Journal','Kian Khayat']
+}[siteLanguage];
 const posts=[...studioPublic.articles].sort((a,b)=>Number(!!b.featured)-Number(!!a.featured));
 ---
 <Layout page="articles">
 <main class="page active" id="page-articles" data-index-locale={siteLanguage} data-read-label={ui('readArticle',siteLanguage)} data-featured-label={ui('featured',siteLanguage)} data-all-label={ui('allLanguages',siteLanguage)}>
   <section class="section article-index">
     <div class="container">
-      <header class="article-index-hero">
-        <div>
-          <div class="section-eyebrow">Articles</div>
-          <h1 class="section-title h1">Thinking Out Loud</h1>
-          <p class="section-desc">Long-form essays exploring AI, language acquisition, software engineering, and discipline.</p>
-        </div>
-        <div class="index-tools" data-no-translate>
-          <a class="project-link" href={`${journalURL}/journal/?ui=${siteLanguage}`}>{ui('browseJournal',siteLanguage)} ↗</a>
-          <a class="project-link" href={`${journalURL}/saved/?ui=${siteLanguage}`}>{ui('savedArticles',siteLanguage)} ↗</a>
-          <a class="feed-link project-link" href="/rss.xml">{ui('feed',siteLanguage)}</a>
-          <a class="project-link" href={`${journalURL}/rss.xml`}>{ui('journalFeed',siteLanguage)} ↗</a>
-        </div>
+      <header class="article-index-hero" data-no-translate>
+        <div class="journal-signature">{byline}</div>
+        <h1>{heading}</h1>
+        <nav class="journal-links" aria-label={heading}>
+          <a href={`${journalURL}/journal/?ui=${siteLanguage}`}>{ui('browseJournal',siteLanguage)}</a>
+          <a href={`${journalURL}/saved/?ui=${siteLanguage}`}>{ui('savedArticles',siteLanguage)}</a>
+          <a href={`${journalURL}/rss.xml`} aria-label={ui('journalFeed',siteLanguage)}>RSS</a>
+        </nav>
       </header>
       <div class="article-index-controls" data-index-controls data-no-translate hidden>
         <label>{ui('articleSearch',siteLanguage)}<input type="search" data-index-search maxlength="120" dir="auto" placeholder={ui('articleSearch',siteLanguage)}/></label>
@@ -33,7 +32,7 @@ const posts=[...studioPublic.articles].sort((a,b)=>Number(!!b.featured)-Number(!
         <h2 class="editorial-section-title" id="journal-latest">{ui('journalLatest',siteLanguage)}</h2>
         <div class="editorial-grid" data-journal-grid>{posts.map(post=><JournalIndexCard post={post}/>)}</div>
       </section>
-      <section class="editorial-section" data-archive-section aria-labelledby="original-archive">
+      <section class="editorial-section" data-archive-section hidden aria-labelledby="original-archive">
         <h2 class="editorial-section-title" id="original-archive" data-no-translate>{ui('articleArchive',siteLanguage)}</h2>
         <div class="articles-list editorial-grid stagger" id="articles-list"><Articles /></div>
       </section>

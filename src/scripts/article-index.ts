@@ -53,7 +53,8 @@ export function initArticleIndex(){
   const previous=language.value,languages=[...new Set(cards().map(item=>item.dataset.language||'').filter(Boolean))].sort();
   language.replaceChildren(new Option(root.dataset.allLabel||'All languages',''),...languages.map(lang=>new Option(journalLanguage(lang,locale),lang)));
   if(languages.includes(previous))language.value=previous;
-  controls.hidden=cards().length===0;filter();
+  controls.hidden=cards().length<2&&!search.value&&!language.value;
+  language.parentElement!.hidden=languages.length<2&&!language.value;filter();
  };
  search.addEventListener('input',filter);language.addEventListener('change',filter);refresh();
  // The static approved listing is the no-JS/offline fallback. A successful response

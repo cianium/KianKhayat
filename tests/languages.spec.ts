@@ -17,7 +17,7 @@ test('all language sites render content without JavaScript', async ({browser}) =
       await expect(page.locator('main h1')).toBeVisible();
       await expect(page.locator('#page-loader')).not.toBeVisible();
       if(path==='/work/')await expect(page.locator('.project-card')).toHaveCount(expectedProjectCount);
-      if(path==='/articles/')await expect(page.locator('.article-card')).toHaveCount(4);
+      if(path==='/articles/')await expect(page.locator('.journal-index-card')).toHaveCount(1);
     }
   }
   await context.close();

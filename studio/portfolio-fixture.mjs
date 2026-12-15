@@ -1,6 +1,6 @@
 // CI-only synthetic release, never deploy this output.
 import {openStore} from './store.mjs';
-import {migrateLegacy} from './import-legacy.mjs';
+import {collectLegacy} from './import-legacy.mjs';
 import {exportPortfolio} from './portfolio-export.mjs';
 import {projectInput} from './projects.mjs';
 import {importLegacyArticles} from './blog-migration.mjs';
@@ -8,7 +8,12 @@ import sharp from 'sharp';
 const out=process.argv[2];if(!out)throw Error('Provide new fixture directory');
 const store=openStore(':memory:');
 try{
- migrateLegacy(new URL('../',import.meta.url).pathname,store);
+ // Simulate an originally published legacy URL independently of today's drafts.
+ const {records,media}=collectLegacy(new URL('../',import.meta.url).pathname);
+ const original=records.find(r=>r.key==='learning-german-as-a-developer-a-systems-approach');
+ original.data.draft=false;
+ original.raw=Buffer.from(JSON.stringify(original.data));
+ store.catalog.importBatch(records,media);
  const p=store.catalog.get('profile','owner');
  store.catalog.save('profile','owner',{...p.data,bio:{en:'Approved Studio biography',de:'Freigegebene Studio-Biografie',fa:'زندگی‌نامه تأییدشده'}},'draft',p.revision,'ci');
  const profile=store.catalog.get('profile','owner');
