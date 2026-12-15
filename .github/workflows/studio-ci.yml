@@ -48,6 +48,8 @@ jobs:
           done
           grep -q 'Approved Studio biography' "$RUNNER_TEMP/kian-ci-release/sites/en/index.html"
           grep -q 'https://blog.kiankhayat.me/en/public-studio-fixture/' "$RUNNER_TEMP/kian-ci-release/sites/en/articles/index.html"
+          grep -q 'return 301 https://blog.kiankhayat.me/en/learning-german-as-a-developer-a-systems-approach/' "$RUNNER_TEMP/kian-ci-release/legacy-redirects.conf"
+          ! grep -q 'python-is-not-just-a-language' "$RUNNER_TEMP/kian-ci-release/legacy-redirects.conf"
           ! grep -R -F 'PRIVATE_FIXTURE_SECRET' "$RUNNER_TEMP/kian-ci-release/sites"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

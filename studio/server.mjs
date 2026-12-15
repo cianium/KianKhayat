@@ -6,6 +6,7 @@ import {openStore} from './store.mjs';
 import {cookie,readCookie,equal,challenge,ownerAllowed,articleInput,formBody} from './core.mjs';
 import * as view from './views.mjs';
 import {blogHome,blogDetail,blogNotFound} from './blog.mjs';
+import {sitemap,feed,robots} from './blog-seo.mjs';
 import {editorialInput} from './articles.mjs';
 import {assetPattern,articleHTML} from './article-format.mjs';
 import {projectInput,orderedProjects,prepareCover} from './projects.mjs';
@@ -50,15 +51,25 @@ export function createStudio(config,store){
    if(!admin&&get&&path==='/blog-ui.js')return send(res,200,blogScript,'text/javascript; charset=utf-8');
    if(get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');
    if(admin&&get&&path==='/studio-ui.js')return send(res,200,uiScript,'text/javascript; charset=utf-8');
+   if(get&&path==='/robots.txt')return plain(res,200,admin?'User-agent: *\nDisallow: /\n':robots);
    if(get&&path==='/healthz')return plain(res,200,'ok');
    const articleAsset=path.match(assetPattern);
    if(!admin){
     if(!get)return plain(res,405,'Method not allowed');
     store.publishDue();
     if(articleAsset){const file=store.publicAsset(Number(articleAsset[1]),articleAsset[2]);return file?send(res,200,Buffer.from(file.bytes),'image/webp'):plain(res,404,'Not found')}
+    if(path==='/sitemap.xml')return send(res,200,sitemap(store.published()),'application/xml; charset=utf-8');
+    if(path==='/rss.xml')return send(res,200,feed(store.published()),'application/rss+xml; charset=utf-8');
+    const feedMatch=path.match(/^\/rss\/([A-Za-z0-9-]{1,35})\.xml$/);
+    if(feedMatch){
+     let lang;try{lang=Intl.getCanonicalLocales(feedMatch[1])[0]}catch{return plain(res,404,'Not found')}
+     if(lang!==feedMatch[1])return plain(res,404,'Not found');
+     return send(res,200,feed(store.published(),lang),'application/rss+xml; charset=utf-8');
+    }
     if(path==='/')return send(res,200,blogHome(store.published(),url.searchParams));
     const match=path.match(/^\/([A-Za-z0-9-]{1,35})\/([a-z0-9-]{1,100})\/?$/);
     const article=match&&store.publicArticle(match[1],match[2]);
+    if(article&&!path.endsWith('/')){res.writeHead(308,{Location:path+'/'});return res.end()}
     return article?send(res,200,blogDetail(article,store.published())):send(res,404,blogNotFound());
    }
    const sessionId=readCookie(req,SESSION);

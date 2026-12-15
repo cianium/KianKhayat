@@ -25,10 +25,10 @@ const resumeLabel = {
 <div class="container hero-wrap">
 <div class="hero-inner">
 <div class="hero-content">
-<div class="hero-eyebrow" data-no-translate={profile ? true : undefined}><span>📍</span> {profile?.location[siteLanguage] ?? "Iran · Building in public"}</div>
+{profile ? <div class="hero-eyebrow" data-no-translate><span>📍</span> {profile.location[siteLanguage]}</div> : <div class="hero-eyebrow"><span>📍</span> Iran · Building in public</div>}
 <h1 class="hero-name" data-no-translate dir={siteLanguage === 'fa' ? 'rtl' : 'ltr'}>{heroName}<span class="accent">.</span></h1>
-<p class="hero-bio" data-no-translate={profile ? true : undefined}>{profile?.bio[siteLanguage] ?? "I build intelligent systems and study the craft of software engineering with full discipline. Somewhere between code and curiosity, I'm constructing the foundation for a career at the frontier of AI."}</p>
-<div class="hero-location" data-no-translate={profile ? true : undefined}><span></span> {profile?.focus[siteLanguage] ?? "Currently focused on: Python mastery, AI fundamentals & German B2"}</div>
+{profile ? <p class="hero-bio" data-no-translate>{profile.bio[siteLanguage]}</p> : <p class="hero-bio">I build intelligent systems and study the craft of software engineering with full discipline. Somewhere between code and curiosity, I'm constructing the foundation for a career at the frontier of AI.</p>}
+{profile ? <div class="hero-location" data-no-translate><span></span> {profile.focus[siteLanguage]}</div> : <div class="hero-location"><span></span> Currently focused on: Python mastery, AI fundamentals &amp; German B2</div>}
 <div class="hero-actions">
 <a class="btn btn-primary hero-resume" data-no-translate download="Kian-Khayat-CV.pdf" href="/Kian-Khayat-CV.pdf">
 <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>

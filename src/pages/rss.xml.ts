@@ -4,13 +4,14 @@ import {siteLanguage,siteOrigin,origins} from '../data/sites';
 import {seo} from '../data/seo';
 import {articlePath,localizeArticle} from '../data/articles';
 import {feedHTML} from '../data/feed-html';
+import {legacyJournalURL} from '../data/studio-public';
 
 const xml=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&apos;');
 export const GET:APIRoute=async()=>{
   const articles=(await getCollection('articles',({data})=>!data.draft)).sort((a,b)=>a.data.order-b.data.order);
   const items=articles.map(({data})=>{
     const article=localizeArticle(data,siteLanguage);
-    const link=(origins[article.language.split('-')[0] as keyof typeof origins]||origins.en)+articlePath(data.slug);
+    const link=legacyJournalURL(data.slug)??(origins[article.language.split('-')[0] as keyof typeof origins]||origins.en)+articlePath(data.slug);
     // A month/year in the original content is not an exact RFC 822 publication date.
     const published=data.publishedAt?`<pubDate>${new Date(data.publishedAt+'T00:00:00Z').toUTCString()}</pubDate>`:'';
     return `<item><title>${xml(article.title)}</title><link>${xml(link)}</link><guid isPermaLink="true">${xml(link)}</guid><description>${xml(article.summary)}</description><dc:language>${article.language}</dc:language><content:encoded>${xml(feedHTML(article.body,siteOrigin))}</content:encoded>${article.categories.map(category=>`<category>${xml(category)}</category>`).join('')}${published}</item>`;

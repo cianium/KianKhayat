@@ -95,7 +95,12 @@ export async function exportPortfolio(store,id,directory){
    }
   }
   const articles=p.posts.map(a=>{if(!slug.test(a.slug)||a.slug.length>100)throw Error('Invalid article URL');return {...select(a,['title','summary','category','published_at','original_date','original_published_at']),language:canonicalLanguage(a.language),slug:a.slug}});
-  write('src/data/studio-public.json',json({active:true,profile:publicProfile,articles}));
+  const legacyRedirects={};
+  for(const [key,value] of Object.entries(p.legacyRedirects||{})){
+   if(!slug.test(key)||key.length>100||value.slug!==key||!articles.some(a=>a.slug===key&&a.language===value.language))throw Error('Invalid legacy migration mapping');
+   legacyRedirects[key]={slug:key,language:canonicalLanguage(value.language)};
+  }
+  write('src/data/studio-public.json',json({active:true,profile:publicProfile,articles,legacyRedirects}));
   writeFileSync(join(root,'manifest.json'),json({schema:1,id:release.id,digest:release.digest,files,pdfs}),{mode:0o600,flag:'wx'});
   return {id:release.id,digest:release.digest,files:files.length,pdfs:pdfs.length};
  }catch(error){rmSync(root,{recursive:true,force:true});throw error}

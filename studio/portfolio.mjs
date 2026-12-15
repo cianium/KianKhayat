@@ -10,7 +10,17 @@ export function initPortfolio(db,catalog,articles){
   const featured=records.filter(r=>r.kind==='featured'&&r.status!=='archived'&&r.data.published!==false&&!projectKeys.has(r.key)&&!records.some(p=>p.kind==='project'&&r.data.url==='/work/'+p.key+'/'));
   // No article body, workspaces, credentials, sessions or unreferenced media are exported.
   const posts=articles.published().map(a=>({language:a.language,slug:a.slug,title:a.title,summary:a.summary,category:a.category,published_at:a.published_at,original_date:a.original_date,original_published_at:a.original_published_at}));
-  const payload={schema:1,profile,projects,certificates,featured,posts};
+  // Only an imported, originally public, published original-language article
+  // qualifies for a permanent legacy URL migration. Translations alone do not.
+  const legacyRedirects={};
+  for(const record of catalog.list().filter(r=>r.kind==='legacyArticle')){
+   const old=catalog.get(record.kind,record.key).data;
+   if(old.draft||record.key!==old.slug)continue;
+   const original=Intl.getCanonicalLocales(old.language||'en')[0];
+   const target=articles.published().find(a=>a.translation_group==='legacy-'+old.slug&&a.language===original&&a.slug===old.slug);
+   if(target)legacyRedirects[old.slug]={language:target.language,slug:target.slug};
+  }
+  const payload={schema:1,profile,projects,certificates,featured,posts,legacyRedirects};
   return {payload,digest:digest(JSON.stringify(payload))};
  };
  const approve=(expected,actor)=>{

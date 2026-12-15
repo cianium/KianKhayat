@@ -1,9 +1,10 @@
 // Trusted operator CLI. Build to a new directory only. Never change live Nginx roots.
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync,mkdirSync,existsSync,rmSync,renameSync,cpSync,writeFileSync,realpathSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,existsSync,rmSync,renameSync,cpSync,writeFileSync,realpathSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve,dirname,sep} from 'node:path';
 import {applyBundle} from './portfolio-export.mjs';
+import {legacyRedirects,nginxRedirects} from './legacy-redirects.mjs';
 const [bundleArg,outputArg]=process.argv.slice(2);
 if(!bundleArg||!outputArg)throw Error('Usage: node studio/portfolio-build.mjs PRIVATE_BUNDLE NEW_RELEASE_DIRECTORY');
 const repo=realpathSync(execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8'}).trim()),bundle=realpathSync(bundleArg),output=resolve(outputArg);
@@ -22,6 +23,9 @@ try{
  run('npm',['ci']);run('npm',['run','check:projects']);run('npm',['run','build']);run('npm',['run','check:articles']);run('npm',['run','check:seo']);
  mkdirSync(dirname(output),{recursive:true});staging=mkdtempSync(join(dirname(output),'.kian-release-'));
  cpSync(join(source,'dist'),join(staging,'sites'),{recursive:true});
+ const redirects=legacyRedirects(JSON.parse(readFileSync(join(source,'src/data/studio-public.json'),'utf8')));
+ writeFileSync(join(staging,'legacy-redirects.json'),JSON.stringify(redirects,null,2)+'\n');
+ writeFileSync(join(staging,'legacy-redirects.conf'),nginxRedirects(redirects));
  writeFileSync(join(staging,'release.json'),JSON.stringify({id:manifest.id,digest:manifest.digest,commit,created_at:new Date().toISOString(),status:'built-not-deployed'},null,2)+'\n');
  if(existsSync(output))throw Error('Output already exists');
  renameSync(staging,output);staging=undefined;

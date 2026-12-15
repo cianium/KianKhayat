@@ -91,7 +91,7 @@ export function initArticles(db){
    return variants.length;
   }),
   list:()=>db.prepare('SELECT id,language,slug,title,summary,status,published_at,updated_at,scheduled_at,category,tags,translation_group,revision FROM articles ORDER BY updated_at DESC,id DESC').all(),
-  published:()=>db.prepare("SELECT id,language,slug,title,summary,published_at,category,tags,translation_group,cover,cover_alt,original_date,original_published_at,original_updated_at FROM articles WHERE status='published' ORDER BY published_at DESC,id DESC").all(),
+  published:()=>db.prepare("SELECT id,language,slug,title,summary,published_at,updated_at,category,tags,translation_group,cover,cover_alt,original_date,original_published_at,original_updated_at FROM articles WHERE status='published' ORDER BY published_at DESC,id DESC").all(),
   publicArticle:(language,slug)=>db.prepare("SELECT * FROM articles WHERE language=? AND slug=? AND status='published'").get(language,slug),
   history:id=>db.prepare('SELECT revision,actor,at FROM article_revisions WHERE article_id=? ORDER BY revision DESC').all(id),
   version:(id,rev)=>{const row=db.prepare('SELECT payload FROM article_revisions WHERE article_id=? AND revision=?').get(id,rev);return row&&JSON.parse(row.payload)},

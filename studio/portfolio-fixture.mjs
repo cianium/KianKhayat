@@ -2,6 +2,7 @@
 import {openStore} from './store.mjs';
 import {migrateLegacy} from './import-legacy.mjs';
 import {exportPortfolio} from './portfolio-export.mjs';
+import {importLegacyArticles} from './blog-migration.mjs';
 import sharp from 'sharp';
 const out=process.argv[2];if(!out)throw Error('Provide new fixture directory');
 const store=openStore(':memory:');
@@ -22,6 +23,9 @@ try{
  store.catalog.replaceCertificateMedia(cert,'image',img,1,'ci');
  store.save({language:'en',slug:'public-studio-fixture',title:'Studio published fixture',summary:'Public integration summary',body:'Published article body',status:'published'});
  store.save({language:'en',slug:'private-studio-fixture',title:'Private fixture',summary:'PRIVATE_FIXTURE_SECRET',body:'Private integration body',status:'draft'});
+ await importLegacyArticles(store);
+ const legacy=store.list().find(a=>a.slug==='learning-german-as-a-developer-a-systems-approach'&&a.language==='en');
+ store.save({...store.find(legacy.id),status:'published'},legacy.id,legacy.revision,'ci');
  const id=store.portfolio.approve(store.portfolio.current().digest,'ci');
  console.log(await exportPortfolio(store,id,out));
 }finally{store.close()}
