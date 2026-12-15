@@ -11,3 +11,11 @@ studio/*
 !studio/blog-ui.js
 
 !studio/writer-ui.js
+
+# Include only the public brand assets required by Studio; all other portfolio files remain excluded.
+!public/
+public/*
+!public/favicon.svg
+!public/favicon-96x96.png
+!public/favicon.ico
+!public/apple-touch-icon.png
