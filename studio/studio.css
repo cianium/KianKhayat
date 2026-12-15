@@ -23,3 +23,9 @@
 .asset-item video,.writer-rich video,.prose video{max-width:100%;width:100%;height:auto;border-radius:8px}.asset-item video{aspect-ratio:16/9;background:var(--surface-alt)}.metric{font-size:32px}.writer-overview .actions{flex-wrap:wrap}
 
 .writer-cover-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.writer-cover-previews>div{display:grid;gap:8px;align-content:start;border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}.writer-cover-previews img,.writer-cover-previews video{width:100%;aspect-ratio:16/9;object-fit:contain;background:var(--surface-alt);border-radius:6px}.writer-cover-previews [data-cover-preview=cover_mobile]{aspect-ratio:4/5}.writer-cover-previews button{font-size:12px;padding:6px}.writer-cover-previews small{color:var(--muted);min-height:44px}@media(max-width:400px){.writer-cover-previews>div{padding:8px}.writer-cover-previews{gap:8px}}
+
+/* Scoped editor layout for project fields; other Studio editors keep their existing layout. */
+.project-fieldset>.locale-fields {display:grid;gap:14px;}
+.project-fieldset .editor-main,.project-fieldset .editor-meta {min-inline-size:0;}
+.project-fieldset textarea {max-width:100%;}
+@media(min-width:1050px){.project-fieldset{grid-template-columns:repeat(2,minmax(0,1fr));}.project-fieldset>.editor-main,.project-fieldset>.editor-meta{grid-column:1/-1;}}

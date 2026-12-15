@@ -77,11 +77,11 @@ test('localized résumé control downloads the packaged PDF',async({page,request
   expect((await response.body()).subarray(0,5).toString()).toBe('%PDF-');
 });
 test('certificate timeline, category search, disabled missing download and modal focus trap',async({page})=>{
-  await ready(page,'/work/');await page.locator('[data-tab="certificates"]').click();
+  await ready(page,'/certificates/');
   await expect(page.locator('.cert-card:visible')).toHaveCount(8);
   await page.locator('[data-filter="python"]').click();await expect(page.locator('.cert-card:visible')).toHaveCount(3);
   await page.locator('#cert-search').fill('Essentials 2');await expect(page.locator('.cert-card:visible')).toHaveCount(1);
-  await page.locator('.cert-card:visible').click();await expect(page.locator('#cert-modal-title')).toHaveText('Python Essentials 2');
+  await page.locator('.cert-card:visible [data-cert-preview]').click();await expect(page.locator('#cert-modal-title')).toHaveText('Python Essentials 2');
   await expect(page.locator('.cert-lb-btn.primary')).toBeDisabled();
   await page.keyboard.press('Shift+Tab');await expect(page.locator('#cert-modal [data-close]').last()).toBeFocused();
   await page.keyboard.press('Tab');await expect(page.locator('#cert-modal .modal-close')).toBeFocused();
@@ -131,4 +131,77 @@ test('mobile RTL and desktop layouts do not overflow and scripts do not throw',a
   }
   expect(errors).toEqual([]);
   await ready(page,'/');await page.setViewportSize({width:390,height:844});
+});
+
+test('mobile menu dismisses outside, on scroll, Escape and navigation in all locales',async({page})=>{
+ test.setTimeout(90000);
+ await page.setViewportSize({width:390,height:844});
+ for(const port of [4322,4323,4324]){
+  const origin='http://127.0.0.1:'+port;
+  await ready(page,origin+'/work/');
+  const button=page.locator('#ham-btn'),menu=page.locator('#mobile-menu');
+  const open=async()=>{await button.click();await expect(menu).toBeVisible();await expect(button).toHaveAttribute('aria-expanded','true')};
+  const closed=async()=>{await expect(menu).not.toBeVisible();await expect(button).toHaveAttribute('aria-expanded','false')};
+  await open();await page.locator('.nav-logo').hover();await page.mouse.click(8,40);await closed();
+  await open();await page.evaluate(()=>window.scrollTo({top:300,behavior:'instant'}));await closed();
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);await open();await page.keyboard.press('Escape');await closed();await expect(button).toBeFocused();
+  await open();await menu.locator('a[href="/certificates/"]').click();await expect(page).toHaveURL(origin+'/certificates/');await closed();
+  await expect(menu.locator('[data-nav="certificates"]')).toHaveAttribute('aria-current','page');
+ }
+});
+
+test('contact has one horizontal icon-only row, original destinations and working form layout in three languages',async({page})=>{
+ test.setTimeout(90000);
+ const labels=['Email Kian','GitHub profile','Instagram profile','WhatsApp contact','LinkedIn profile','X profile'];
+ for(const port of [4322,4323,4324]){
+  await ready(page,'http://127.0.0.1:'+port+'/contact/');
+  const row=page.locator('.contact-social-row'),icons=row.locator('a');
+  await expect(row).toHaveCount(1);await expect(icons).toHaveCount(6);
+  await expect(row.locator('a[href^="mailto:"]')).toHaveCount(1);
+  await expect(row.locator('a[href^="https://wa.me/"]')).toHaveCount(1);
+  for(const width of [320,360,390,1280]){
+   await page.setViewportSize({width,height:844});
+   for(const theme of ['light','dark']){
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    expect(await row.evaluate(el=>getComputedStyle(el).flexWrap)).toBe('nowrap');
+    const boxes=await icons.evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {y:r.y,width:r.width,height:r.height,text:el.textContent?.trim(),label:el.getAttribute('aria-label'),svg:!!el.querySelector('svg')}}));
+    expect(boxes.every(b=>b.y===boxes[0].y&&b.width>=44&&b.height>=44&&!b.text&&b.label&&b.svg)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(width===390)expect(await row.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await expect(page.locator('#contact-form-wrap')).toBeVisible();
+   }
+  }
+  await expect(icons.first()).toHaveAttribute('href','mailto:cian@kiankhayat.me');
+ }
+});
+
+test('privacy policy and shared footer support all locales, themes and mobile widths',async({page})=>{
+ test.setTimeout(90000);
+ for(const [lang,port] of [['en',4322],['de',4323],['fa',4324]] as const){
+  const origin='http://127.0.0.1:'+port;
+  await ready(page,origin+'/privacy/');
+  await expect(page.locator('.privacy-toc a')).toHaveCount(9);
+  await expect(page.locator('.privacy-date')).toHaveAttribute('datetime','2026-12-16');
+  await expect(page.locator('.privacy-section')).toHaveCount(9);
+  await expect(page.locator('.privacy-providers a')).toHaveCount(2);
+  const footer=page.locator('footer.site-footer');
+  await expect(footer.locator('.footer-links a')).toHaveCount(6);
+  await expect(footer.locator('.footer-socials a')).toHaveCount(6);
+  await expect(footer.locator('.footer-languages a[aria-current=true]')).toHaveAttribute('lang',lang);
+  for(const width of [320,390,1280]){
+   await page.setViewportSize({width,height:844});
+   for(const theme of ['light','dark']){
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await expect(footer.locator('.footer-top')).toBeVisible();
+   }
+  }
+  await page.locator('.privacy-toc a[href="#rights"]').click();
+  await expect(page).toHaveURL(/#rights$/);
+  await footer.locator('.footer-top').click();
+  await expect(page).toHaveURL(/#site-top$/);
+  await footer.locator('.footer-links a[href="/certificates/"]').click();
+  await expect(page).toHaveURL(origin+'/certificates/');
+  await expect(page.locator('footer.site-footer .footer-languages a')).toHaveCount(3);
+ }
 });

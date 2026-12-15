@@ -1,0 +1,52 @@
+
+/* Public privacy page and shared footer; scoped to preserve other pages and themes. */
+.privacy-shell{padding-block:clamp(112px,12vw,156px) 72px}
+.privacy-hero{max-width:850px;padding-block-end:28px;border-block-end:1px solid var(--line);margin-block-end:30px}
+.privacy-hero h1{font-size:clamp(2.35rem,6vw,4.4rem);line-height:1.15;overflow-wrap:anywhere;margin-block:16px}
+html[dir=rtl] .privacy-hero h1{line-height:1.35}
+.privacy-intro{font-size:clamp(1rem,2vw,1.15rem);line-height:1.8;color:var(--text-2);max-width:62ch}
+.privacy-date{display:inline-flex;margin-block-start:18px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:8px;font-size:.82rem;color:var(--text-2);background:var(--surface)}
+.privacy-layout{display:grid;grid-template-columns:minmax(200px,255px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.privacy-toc{position:sticky;top:106px;display:grid;gap:4px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.privacy-toc h2{font-size:1rem;margin-block-end:8px}
+.privacy-toc a{display:flex;align-items:center;min-height:44px;padding:8px 10px;border-radius:8px;color:var(--text);font-size:.87rem;line-height:1.5;text-decoration:none}
+.privacy-toc a:hover{background:var(--wash);text-decoration:underline;text-underline-offset:3px}
+.privacy-content{display:grid;gap:16px;min-width:0}
+.privacy-section{padding:clamp(20px,3vw,30px);border:1px solid var(--line);border-radius:14px;background:var(--surface);scroll-margin-top:106px;min-width:0}
+.privacy-section:target{outline:2px solid var(--accent-ink);outline-offset:3px}
+.privacy-section h2{font-size:clamp(1.16rem,2.4vw,1.5rem);line-height:1.45;margin-block-end:12px}
+.privacy-section p,.privacy-change{color:var(--text-2);line-height:1.9;overflow-wrap:anywhere}
+.privacy-section p a,.privacy-providers a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:4px}
+.privacy-providers{margin-block-start:18px;padding-block-start:16px;border-block-start:1px solid var(--border)}
+.privacy-providers h3{font-size:.95rem;margin-block-end:8px}
+.privacy-providers>div{display:flex;flex-wrap:wrap;gap:8px 20px}
+.privacy-providers a{display:inline-flex;align-items:center;min-height:44px}
+.privacy-email{display:inline-flex;margin-block-start:16px;min-height:44px}
+.privacy-change{font-size:.87rem;padding:8px}
+.site-footer{margin-block-start:24px;padding-block:36px 22px}
+.site-footer .footer-inner{display:block}
+.footer-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);gap:clamp(18px,4vw,46px);padding-block-end:24px}
+.footer-brand,.footer-navigation,.footer-connect{min-width:0}
+.footer-home{display:inline-flex;align-items:center;min-height:44px;color:var(--text);text-decoration:none}
+.site-footer .footer-logo{display:flex;align-items:center;white-space:nowrap;font-size:1.15rem}
+.site-footer .footer-logo .logo-mark{width:32px;height:32px}
+.footer-brand p{color:var(--text-2);font-size:.92rem;line-height:1.7;max-width:30ch;margin-block-start:10px}
+.footer-main h2{font-size:.94rem;line-height:1.5;margin-block:8px 10px}
+.site-footer .footer-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.site-footer .footer-link{min-height:44px;min-width:44px;overflow-wrap:anywhere;font-size:.86rem}
+.site-footer .footer-link:hover{text-decoration:underline;text-underline-offset:4px}
+.footer-socials{display:flex;flex-wrap:wrap;gap:9px}
+.footer-social-icon{display:inline-grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid var(--line);border-radius:11px;color:var(--text);background:var(--bg);transition:transform .18s ease,background .18s ease}
+.footer-social-icon svg{width:20px;height:20px;pointer-events:none}
+.footer-social-icon:hover{background:var(--wash);transform:translateY(-2px)}
+.footer-rss{margin-block-start:8px;color:var(--accent-ink)}
+.footer-bottom{border-block-start:1px solid var(--line);padding-block-start:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.footer-languages{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.footer-languages .footer-link{justify-content:center;padding-inline:8px}
+.footer-languages [aria-current=true]{font-weight:650;text-decoration:underline;text-underline-offset:4px;color:var(--accent-ink)}
+.footer-top{gap:7px}
+@media(max-width:800px){.privacy-layout{grid-template-columns:minmax(0,1fr)}.privacy-toc{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.privacy-toc h2{grid-column:1/-1}.footer-main{grid-template-columns:repeat(2,minmax(0,1fr))}.footer-brand{grid-column:1/-1}.footer-bottom{align-items:flex-start}}
+@media(max-width:480px){.privacy-toc{padding:12px;gap:3px}.privacy-toc a{font-size:.8rem;padding:6px;overflow-wrap:anywhere}.footer-main{grid-template-columns:minmax(0,1fr);gap:18px}.footer-brand{grid-column:auto}.site-footer .footer-links{grid-template-columns:repeat(2,minmax(0,1fr))}.footer-bottom{display:grid;grid-template-columns:minmax(0,1fr)}.footer-top{justify-self:start}}
+@media(prefers-reduced-motion:reduce){.footer-social-icon{transition:none}.footer-social-icon:hover{transform:none}}
+
+.footer-brand-dot{color:var(--primary)}

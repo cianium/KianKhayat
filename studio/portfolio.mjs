@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {publicIndexEntry} from './blog-index.mjs';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 export function initPortfolio(db,catalog,articles){
  db.exec("CREATE TABLE IF NOT EXISTS portfolio_releases(id INTEGER PRIMARY KEY,digest TEXT NOT NULL UNIQUE,payload TEXT NOT NULL,actor TEXT NOT NULL,approved_at TEXT NOT NULL);");
@@ -9,7 +10,7 @@ export function initPortfolio(db,catalog,articles){
   const projects=records.filter(r=>r.kind==='project'&&r.status!=='archived'),certificates=records.filter(r=>r.kind==='certificate'&&r.status!=='archived'),projectKeys=new Set(records.filter(r=>r.kind==='project').map(r=>r.key));
   const featured=records.filter(r=>r.kind==='featured'&&r.status!=='archived'&&r.data.published!==false&&!projectKeys.has(r.key)&&!records.some(p=>p.kind==='project'&&r.data.url==='/work/'+p.key+'/'));
   // No article body, workspaces, credentials, sessions or unreferenced media are exported.
-  const posts=articles.published().map(a=>({language:a.language,slug:a.slug,title:a.title,summary:a.summary,category:a.category,published_at:a.published_at,original_date:a.original_date,original_published_at:a.original_published_at}));
+  const posts=articles.published().map(publicIndexEntry);
   // Only an imported, originally public, published original-language article
   // qualifies for a permanent legacy URL migration. Translations alone do not.
   const legacyRedirects={};

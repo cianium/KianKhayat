@@ -80,5 +80,9 @@
       ],
       "documentation": "Technische Architektur\n\nBarbershop Cloud ist eine Full-Stack-Webanwendung, die mit React 19, TypeScript, Vite 8 und Tailwind CSS 4 im Frontend sowie Node.js und PostgreSQL im Backend entwickelt wurde.\n\nDie Plattform verfügt über eine API-basierte Architektur mit getrennten Benutzeroberflächen für Kunden, Barbershop-Betreiber und Plattformadministratoren.\n\nKernfunktionen\n\n- Online-Terminbuchung und Terminverwaltung\n- Separate Dashboards für Kunden, Betreiber und Administratoren\n- Kundenregistrierung und sichere Authentifizierung\n- Verwaltung von Dienstleistungen, Preisen und Öffnungszeiten\n- Integration von Zahlungs- und SMS-Diensten\n- Produktkatalog und Präsentation von Referenzarbeiten\n- Abonnement- und Softwarelizenzverwaltung\n- Geschäftsauswertungen und Berichterstattung\n- Responsive Webdesign und PWA-Unterstützung\n\nSicherheit und Datenmanagement\n\nDie Anwendung berücksichtigt rollenbasierte Zugriffskontrollen (RBAC), sichere Sitzungsverwaltung, serverseitige Validierung und die Trennung mandantenbezogener Daten.\n\nTransaktionsbasierte Buchungsprozesse dienen der Sicherstellung der Datenintegrität und der Vermeidung von Terminüberschneidungen.\n\nInfrastruktur und Deployment\n\n- Versionsverwaltung: GitHub\n- Continuous Integration: GitHub Actions\n- Cloud-Hosting: Vercel\n- Datenbankinfrastruktur: Supabase PostgreSQL\n- Qualitätssicherung: Unit-, Integrations-, Sicherheits- und End-to-End-Tests mit Playwright\n\nEntwicklungsstand\n\nDas Projekt befindet sich in der Release-Candidate-Phase.\n\nDie grundlegende technische Implementierung ist vorhanden. Vor dem produktiven Einsatz müssen externe Integrationen, darunter SMS-Versand, Zahlungsabwicklung und Medienspeicherung, abschließend überprüft werden."
     }
-  }
+  },
+  "frameworks": [
+    "React 19",
+    "Tailwind CSS 4"
+  ]
 }

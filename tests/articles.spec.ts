@@ -4,6 +4,7 @@ const slug='why-discipline-is-the-ultimate-ai-advantage';
 test.beforeEach(async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.route('https://fonts.googleapis.com/**',route=>route.abort());
+  await page.route('https://blog.kiankhayat.me/public/articles.json',route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{version:1,articles:[]}}));
 });
 async function ready(page:any,url:string) {await page.goto(url);await expect(page.locator('#page-loader')).toHaveCount(0)}
 test('article links navigate, reader stays available and language keeps the article URL',async({page})=>{
@@ -71,5 +72,34 @@ test('original article language, canonical and table of contents stay stable acr
     await page.locator('.article-card').first().locator('.quick-read').click();
     await expect(page.locator('#article-modal-title')).toHaveText('Why Discipline Is the Ultimate AI Advantage');
     await expect(page.locator('#article-modal')).toHaveAttribute('lang','en');
+  }
+});
+
+test('unified article index shows live published covers and filters without losing local archive',async({page})=>{
+  test.setTimeout(90000);
+  await page.unroute('https://blog.kiankhayat.me/public/articles.json');
+  const cover='/article-media/7/'+'a'.repeat(64)+'.webp';
+  await page.route('https://blog.kiankhayat.me/public/articles.json',route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{version:1,articles:[
+    {language:'de',slug:'journal-test',title:'Technischer Artikel',summary:'Beispieltext',category:'Technik',cover,cover_alt:'Titelbild',featured:true},
+    {language:'fa',slug:'journal-fa',title:'مقاله آزمایشی',summary:'متن نمونه',category:'فناوری'}
+  ]}}));
+  await page.route('https://blog.kiankhayat.me/article-media/**',route=>route.fulfill({status:404}));
+  for(const [lang,port] of [['en',4322],['de',4323],['fa',4324]] as const){
+    await ready(page,'http://127.0.0.1:'+port+'/articles/');
+    await expect(page.locator('.journal-index-card')).toHaveCount(2);
+    await expect(page.locator('.journal-index-card').first().locator('h3 a')).toHaveAttribute('href','https://blog.kiankhayat.me/de/journal-test/');
+    await expect(page.locator('.article-card .article-cover-frame')).toHaveCount(4);
+    await expect(page.locator('.journal-index-card .article-cover-art').last()).toBeVisible();
+    await page.locator('[data-index-language]').selectOption('fa');
+    await expect(page.locator('.journal-index-card:visible')).toHaveCount(1);
+    await expect(page.locator('#articles-list')).not.toBeVisible();
+    await page.locator('[data-index-language]').selectOption('');
+    await expect(page.locator('.article-card:visible')).toHaveCount(4);
+    await page.setViewportSize({width:360,height:800});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await ready(page,'http://127.0.0.1:'+port+'/articles/'+slug+'/');
+    await expect(page.locator('.article-cover-frame')).toBeVisible();
+    await expect(page.locator('[data-static-reading-progress]')).toBeVisible();
+    await expect(page.locator('[data-static-share-url]')).toHaveValue('https://kiankhayat.me/articles/'+slug+'/');
   }
 });

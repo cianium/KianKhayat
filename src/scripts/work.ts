@@ -15,14 +15,16 @@ export function initWork() {
   let category='all';
   const search=document.getElementById('cert-search') as HTMLInputElement|null;
   const filter=()=>{
-    const query=(search?.value||'').trim().toLocaleLowerCase();
+    const normalize=(value:string)=>value.normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک');
+    const query=normalize((search?.value||'').trim());
     const years=new Set<string>();
     document.querySelectorAll<HTMLElement>('.cert-card').forEach(card=>{
       const name=card.querySelector('.cert-name')?.textContent?.toLocaleLowerCase() || '';
-      const matches=(category==='all'||card.dataset.cat===category) && (!query || name.includes(query) || card.dataset.name?.includes(query));
+      const matches=(category==='all'||card.dataset.cat===category) && (!query || normalize(name).includes(query) || normalize(card.dataset.search||card.dataset.name||'').includes(query));
       card.classList.toggle('hidden',!matches);if(matches)years.add(card.dataset.year!);
     });
     document.querySelectorAll<HTMLElement>('.cert-year-marker').forEach(marker=>{marker.hidden=!years.has(marker.dataset.year!)});
+    const empty=document.querySelector<HTMLElement>('[data-cert-empty]');if(empty)empty.hidden=years.size>0;
   };
   search?.addEventListener('input',filter);
   document.querySelectorAll<HTMLElement>('[data-filter]').forEach(button=>button.addEventListener('click',()=>{

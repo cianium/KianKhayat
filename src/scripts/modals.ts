@@ -54,9 +54,9 @@ export function initModals() {
       modal.lang=article.language||'en';modal.dir=['fa','ar','he','ur'].includes((article.language||'en').split('-')[0])?'rtl':'ltr';
       open('article-modal',articleButton);return;
     }
-    const certButton=target.closest<HTMLElement>('[data-cert]');
+    const certButton=target.closest<HTMLElement>('[data-cert-preview]');
     if(certButton) {
-      const source=certs.find(c=>c.slug===certButton.dataset.cert)!;
+      const source=certs.find(c=>c.slug===certButton.closest<HTMLElement>('[data-cert]')?.dataset.cert)!;
       const cert={...source,...source.translations?.[getLanguage()]};
       const labels:Record<string,string>={goethe:'🇩🇪 Goethe Institut',python:'🐍 Python',linux:'🐧 Linux',web:'🌐 Web Dev'};
       set('cert-modal-cat',labels[cert.category] || cert.category);set('cert-modal-title',cert.name);
@@ -91,7 +91,7 @@ export function initModals() {
   });
   document.addEventListener('keydown',event=>{
     const target=event.target as HTMLElement;
-    if((event.key==='Enter' || event.key===' ') && target.matches('[data-skill],[data-article],[data-cert]') && !target.matches('button,a')) {event.preventDefault();target.click()}
+    if((event.key==='Enter' || event.key===' ') && target.matches('[data-skill],[data-article],[data-cert-preview]') && !target.matches('button,a')) {event.preventDefault();target.click()}
     if(!opened)return;
     if(event.key==='Escape')close();
     if(event.key==='Tab') {

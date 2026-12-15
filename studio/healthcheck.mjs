@@ -2,7 +2,13 @@ import http from 'node:http';
 const checks=process.argv.includes('--full')?[
  ['manage.kiankhayat.me','/healthz',200],
  ['manage.kiankhayat.me','/',401],
- ['blog.kiankhayat.me','/',200],
+ ['blog.kiankhayat.me','/',302],
+ ['blog.kiankhayat.me','/journal/',200],
+ ['blog.kiankhayat.me','/public/articles.json',200],
+ ['blog.kiankhayat.me','/portfolio-chrome.css',200],
+ ['blog.kiankhayat.me','/blog-chrome.css',200],
+ ['blog.kiankhayat.me','/favicon.svg',200],
+ ['manage.kiankhayat.me','/favicon.svg',200],
  ['blog.kiankhayat.me','/sitemap.xml',200],
  ['blog.kiankhayat.me','/portfolio',404],
  ['unknown.invalid','/',421]

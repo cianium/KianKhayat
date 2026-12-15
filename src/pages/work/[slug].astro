@@ -7,6 +7,7 @@ import {siteLanguage} from '../../data/sites';
 import {displayName} from '../../data/translate';
 import {ui} from '../../data/interface';
 import {seo} from '../../data/seo';
+import {projectFrameworks} from '../../data/project-presentation';
 export async function getStaticPaths() {
   return (await getCollection('projects')).map(project=>({params:{slug:project.data.slug},props:{project}}));
 }
@@ -15,26 +16,31 @@ const source=Astro.props.project.data;
 const translation=siteLanguage==='en'?undefined:source.translations[siteLanguage];
 const project={...source,...translation};
 const title=displayName(project.title,siteLanguage);
-const seoName=translation?.seoTitle??project.title;
+const seoName=translation?.seoTitle??(siteLanguage==='en'?source.seoTitle:undefined)??project.title;
 const metaTitle=`${seoName} | ${seo.name}`;
-const metaDescription=siteLanguage==='fa'?`معرفی، فناوری‌ها، مستندات و پیوندهای پروژهٔ ${seoName} از کیان خیاط.`:project.summary;
+const metaDescription=(translation?translation.seoDescription:source.seoDescription)??(siteLanguage==='fa'?`معرفی، فناوری‌ها، مستندات و پیوندهای پروژهٔ ${seoName} از کیان خیاط.`:(translation?.shortSummary||source.shortSummary||project.summary));
+const frameworks=projectFrameworks(source);
+const lead=(translation?translation.shortSummary:source.shortSummary)||project.summary.split(/\n\s*\n/)[0];
 const documentation=translation?.documentation ?? source.documentation;
 ---
 <Layout page="work" title={metaTitle} description={metaDescription} image={source.thumbnail}>
   <main class="page active" id="page-project">
     <article class="container project-detail" data-no-translate>
-      <a class="project-link" href="/work/"><span aria-hidden="true">{siteLanguage==='fa'?'→':'←'}</span> {ui('back',siteLanguage)}</a>
+      <a class="project-link project-back" href="/work/"><span aria-hidden="true">{siteLanguage==='fa'?'→':'←'}</span> {ui('back',siteLanguage)}</a>
       <header class="project-detail-heading">
         <span class="section-eyebrow">{ui('project',siteLanguage)}</span>
         <h1>{title}</h1>
-        <p class="project-intro">{displayName(project.summary,siteLanguage)}</p>
-        <span class="tag-primary">{project.status}</span>
+        <div class="project-detail-meta"><span class="tag-primary">{project.status}</span>{source.featured&&<span class="portfolio-featured">{ui('featured',siteLanguage)}</span>}</div>
+        <p class="project-intro">{displayName(lead,siteLanguage)}</p>
       </header>
-      {source.thumbnail && <ProjectCover thumbnail={source.thumbnail} title={title} emoji={source.emoji} eager/>}
-      <ProjectActions liveUrl={source.liveUrl} githubUrl={source.githubUrl}/>
+      {source.thumbnail && <ProjectCover thumbnail={source.thumbnail} title={title} alt={translation?translation.coverAlt:source.coverAlt} emoji={project.emoji??source.emoji} eager/>}
+      <ProjectActions liveUrl={source.liveUrl} githubUrl={source.githubUrl} sourceLabel={translation?translation.sourceLabel:source.sourceLabel} demoLabel={translation?translation.demoLabel:source.demoLabel}/>
       <section class="project-documentation" aria-label={ui('documentation',siteLanguage)}>
-        <h2>{ui('technologies',siteLanguage)}</h2>
-        <ul class="project-tech-list">{project.tags.map(tag=><li class="project-tag">{tag}</li>)}</ul>
+        <div class="project-detail-stack">
+          <div class="project-info-panel"><h2>{ui('frameworks',siteLanguage)}</h2>{frameworks.length?<ul class="portfolio-frameworks">{frameworks.map(tag=><li>{tag}</li>)}</ul>:<p class="portfolio-none">{ui('noFramework',siteLanguage)}</p>}</div>
+          <div class="project-info-panel"><h2>{ui('technologies',siteLanguage)}</h2><ul class="project-tech-list">{project.tags.map(tag=><li class="project-tag">{tag}</li>)}</ul></div>
+        </div>
+        {project.summary.trim()!==lead.trim()&&<div class="project-prose"><h2>{ui('overview',siteLanguage)}</h2>{project.summary.split(/\n\s*\n/).filter(Boolean).map(paragraph=><p>{displayName(paragraph,siteLanguage)}</p>)}</div>}
         {documentation?.trim() && <div class="project-prose"><h2>{ui('documentation',siteLanguage)}</h2>{documentation.split(/\n\s*\n/).filter(Boolean).map(paragraph=><p>{paragraph}</p>)}</div>}
         
       </section>

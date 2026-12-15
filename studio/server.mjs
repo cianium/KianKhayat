@@ -6,6 +6,7 @@ import {openStore} from './store.mjs';
 import {cookie,readCookie,equal,challenge,ownerAllowed,articleInput,formBody} from './core.mjs';
 import * as view from './views.mjs';
 import {blogHome,blogDetail,blogNotFound,blogSaved} from './blog.mjs';
+import {archiveRequest,portfolioArticles,portfolioOrigins,publicIndexEntry} from './blog-index.mjs';
 import {sitemap,feed,robots} from './blog-seo.mjs';
 import {editorialInput} from './articles.mjs';
 import {prepareVideo,MAX_VIDEO,sendMedia} from './video.mjs';
@@ -17,7 +18,17 @@ import {profileInput,revision,preparePortrait,prepareResume,readUpload} from './
 const SESSION='__Host-studio-session', OAUTH='__Host-studio-oauth';
 const callback=MANAGE+'/auth/callback';
 const css=readFileSync(new URL('./studio.css',import.meta.url));
+const brandFiles=new Map(['/favicon.svg','/favicon-96x96.png','/favicon.ico','/apple-touch-icon.png'].map(path=>{
+ const file=path.slice(1);let bytes;
+ try{bytes=readFileSync(new URL('./brand/'+file,import.meta.url))}catch{bytes=readFileSync(new URL('../public/'+file,import.meta.url))}
+ return [path,{bytes,type:file.endsWith('.svg')?'image/svg+xml':file.endsWith('.ico')?'image/x-icon':'image/png'}];
+}));
 const blogCSS=readFileSync(new URL('./blog.css',import.meta.url));
+const blogChromeCSS=readFileSync(new URL('./blog-chrome.css',import.meta.url));
+const portfolioChromeCSS=Buffer.concat(['base.css','foundation.css','design.css','work.css','credentials.css','privacy-footer.css'].flatMap(file=>{
+ let bytes;try{bytes=readFileSync(new URL('./portfolio-css/'+file,import.meta.url))}catch{bytes=readFileSync(new URL('../src/styles/'+file,import.meta.url))}
+ return [bytes,Buffer.from('\n')];
+}));
 const blogScript=readFileSync(new URL('./blog-ui.js',import.meta.url));
 const writerScript=readFileSync(new URL('./writer-ui.js',import.meta.url));
 const uiScript=readFileSync(new URL('./studio-ui.js',import.meta.url));
@@ -27,7 +38,7 @@ const headers=(res,admin)=>{
  res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
- res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+ res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'self'"+(admin?'':' https://fonts.googleapis.com')+"; font-src 'self'"+(admin?'':' https://fonts.gstatic.com')+"; script-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
  res.setHeader('Cache-Control',admin?'private, no-store':'no-cache');
  if(admin)res.setHeader('X-Robots-Tag','noindex, nofollow');
 };
@@ -60,7 +71,10 @@ export function createStudio(config,store){
    if(!req.url?.startsWith('/')||req.url.startsWith('//'))return plain(res,400,'Invalid URL');
    const url=new URL(req.url,admin?MANAGE:BLOG), path=url.pathname;
    const get=req.method==='GET',post=req.method==='POST';
+   if((get||req.method==='HEAD')&&brandFiles.has(path)){const file=brandFiles.get(path);return send(res,200,file.bytes,file.type)}
    if(!admin&&get&&path==='/blog.css')return send(res,200,blogCSS,'text/css; charset=utf-8');
+   if(!admin&&get&&path==='/portfolio-chrome.css')return send(res,200,portfolioChromeCSS,'text/css; charset=utf-8');
+   if(!admin&&get&&path==='/blog-chrome.css')return send(res,200,blogChromeCSS,'text/css; charset=utf-8');
    if(!admin&&get&&path==='/blog-ui.js')return send(res,200,blogScript,'text/javascript; charset=utf-8');
    if(admin&&get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');
    if(admin&&get&&path==='/writer-ui.js')return send(res,200,writerScript,'text/javascript; charset=utf-8');
@@ -68,6 +82,10 @@ export function createStudio(config,store){
    if(get&&path==='/robots.txt')return plain(res,200,admin?'User-agent: *\nDisallow: /\n':robots);
    if(get&&path==='/healthz'){const ready=store.ready();return plain(res,ready?200:503,ready?'ok':'not ready')}
    const articleAsset=path.match(assetPattern);
+   const publicChrome=()=>{
+    try{const release=store.portfolio.list()[0];return release?{socials:store.portfolio.get(release.id)?.payload.profile.data.socials}:{}}
+    catch{return {}}
+   };
    if(!admin){
     if(!get&&!(req.method==='HEAD'&&articleAsset))return plain(res,405,'Method not allowed');
     store.publishDue();
@@ -81,12 +99,24 @@ export function createStudio(config,store){
      return send(res,200,feed(store.published(),lang),'application/rss+xml; charset=utf-8');
     }
     if(path==='/saved'){res.writeHead(308,{Location:'/saved/'+url.search});return res.end()}
-    if(path==='/saved/')return send(res,200,blogSaved(store.published(),url.searchParams));
-    if(path==='/')return send(res,200,blogHome(store.published(),url.searchParams));
+    if(path==='/saved/')return send(res,200,blogSaved(store.published(),url.searchParams,publicChrome()));
+    if(path==='/public/articles.json'){
+     const origin=req.headers.origin;
+     res.setHeader('Vary','Origin');
+     if(typeof origin==='string'&&Object.values(portfolioOrigins).includes(origin))res.setHeader('Access-Control-Allow-Origin',origin);
+     res.setHeader('Cache-Control','no-store');
+     res.setHeader('X-Robots-Tag','noindex');
+     return send(res,200,JSON.stringify({version:1,articles:store.published().map(publicIndexEntry)}),'application/json; charset=utf-8');
+    }
+    if(path==='/'&&!archiveRequest(url.searchParams)){
+     res.writeHead(302,{Location:portfolioArticles(url.searchParams.get('ui')||'en')});return res.end();
+    }
+    if(path==='/journal'){res.writeHead(308,{Location:'/journal/'+url.search});return res.end()}
+    if(path==='/journal/'||path==='/')return send(res,200,blogHome(store.published(),url.searchParams,publicChrome()));
     const match=path.match(/^\/([A-Za-z0-9-]{1,35})\/([a-z0-9-]{1,100})\/?$/);
     const article=match&&store.publicArticle(match[1],match[2]);
     if(article&&!path.endsWith('/')){res.writeHead(308,{Location:path+'/'});return res.end()}
-    if(article){const html=blogDetail(article,store.published());if(!/bot|crawler|spider|preview/i.test(req.headers['user-agent']||'')&&!/prefetch|prerender/i.test((req.headers.purpose||'')+' '+(req.headers['sec-purpose']||'')))try{store.recordView(article.id)}catch{}return send(res,200,html)}
+    if(article){const html=blogDetail(article,store.published(),{...publicChrome(),ui:url.searchParams.get('ui')});if(!/bot|crawler|spider|preview/i.test(req.headers['user-agent']||'')&&!/prefetch|prerender/i.test((req.headers.purpose||'')+' '+(req.headers['sec-purpose']||'')))try{store.recordView(article.id)}catch{}return send(res,200,html)}
     return send(res,404,blogNotFound());
    }
    const sessionId=readCookie(req,SESSION);

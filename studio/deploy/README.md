@@ -82,3 +82,17 @@ Measure actual idle/peak RAM, CPU, disk, latency and browser Core Web Vitals. Su
 ## 5. Residual audit risk
 
 The V10.11 npm audit passed the high severity gate but reported Moderate advisories for Astro and css-what. Astro is used for static builds, not the Studio HTTP routing or an SSR/image server; that reduces relevance of the reported Astro Node adapter issue but does not constitute a complete risk assessment. Review the advisory paths and patch with a compatible lockfile and full regression testing before live approval. Do not use npm audit fix --force blindly. The runtime smoke failure has a more diagnostic direct HTTP probe in this release; the new CI must verify the fix. No performance benchmark or independent penetration test has been completed.
+
+### Mission 02: unified article index
+
+The Studio runtime now redirects the bare blog root (HTTP 302) to the English portfolio /articles/ route; explicit ?ui=fa or ?ui=de selects the corresponding site. Existing article URLs /<language>/<slug>/, /saved/, RSS, media and sitemap remain on the blog host. The server-rendered searchable archive is /journal/; old filter URLs at /?q=... remain supported. No Nginx catch-all redirect is needed or permitted, because it would break deep links and the public catalog.
+
+Deploy both the reviewed Studio image and the three portfolio builds together. Verify the three root redirect targets, one published article, its cover and /journal/, /saved/, /rss.xml, /sitemap.xml and /public/articles.json. The latter is a read-only published metadata endpoint; only the three portfolio origins receive CORS permission. The public listing refreshes through it and retains the approved snapshot/local archive if unavailable. The blog root should return 302, not 200; /healthz and /journal/ should return 200. No manual publication or migration of drafts is required.
+
+### Vercel-hosted portfolio (current architecture)
+
+When the three public sites are on Vercel, **do not** run the static Nginx root/pointer switch procedure in section 3. Use the reviewed EN/DE/FA builds with output dist/en, dist/de, dist/fa on their respective existing Vercel projects. Blog and Manage remain on the VPS; keep their DNS and TLS unchanged. If an existing runtime is detected, use a verified backup and separately reviewed update, not the first-install command. See docs/articles-vercel-vps-handoff.md.
+
+#### Updating an already-installed Studio runtime
+
+Use a new clean checkout at the exact approved main revision; keep the old checkout and prior image. Run `sudo bash studio/deploy/vps.sh preflight` and inspect the state before taking action. Once CI on main passes and the owner explicitly approves installation, execute `sudo bash studio/deploy/vps.sh update --confirm-update`. The update checks the existing container and recorded image, builds the candidate, validates configuration without opening the data volume, makes and verifies an online backup from the running container, and switches only the Kian Studio service. The installed SHA changes only after full loopback probes succeed. A failed runtime probe intentionally stops the procedure without automatic database restore or schema rollback. Preserve the verified backup, old image and logs, and investigate before recovery. Never rerun first-install or legacy import on an existing live database. No update is executed by preparing this repository.

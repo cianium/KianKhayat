@@ -75,3 +75,43 @@ test('editing imported project preserves translated metadata, custom link labels
   f.set('liveUrl','http://example.com');assert.throws(()=>projectInput(f,old),/Invalid URL/);
  }finally{db.close()}
 });
+
+test('project presentation fields are localized, bounded and preserved on legacy saves',()=>{
+ const f=form();
+ f.set('frameworks','React 19, Astro');
+ f.set('shortSummary','Short English card');
+ f.set('shortSummary_fa','خلاصه کارت');
+ f.set('coverAlt_fa','تصویر پروژه');
+ f.set('sourceLabel_fa','کد پروژه');
+ f.set('seoDescription_de','Eine Beschreibung');
+ f.set('title_de','Projekt');
+ f.set('tags_fa','فناوری, React 19');
+ const d=projectInput(f);
+ assert.deepEqual(d.frameworks,['React 19','Astro']);
+ assert.equal(d.shortSummary,'Short English card');
+ assert.equal(d.translations.fa.shortSummary,'خلاصه کارت');
+ assert.equal(d.translations.fa.coverAlt,'تصویر پروژه');
+ assert.equal(d.translations.fa.sourceLabel,'کد پروژه');
+ assert.equal(d.translations.de.seoDescription,'Eine Beschreibung');
+ assert.deepEqual(d.translations.fa.tags,['فناوری','React 19']);
+ const preserved=projectInput(form(),d);
+ assert.deepEqual(preserved.frameworks,d.frameworks);
+ assert.equal(preserved.translations.fa.shortSummary,d.translations.fa.shortSummary);
+ f.set('shortSummary','x'.repeat(361));assert.throws(()=>projectInput(f));
+});
+
+test('changing URLs and workflow status keeps remaining links, localized content and safe validation',()=>{
+ const f=form(),d=projectInput(f);
+ f.set('title_de','Projekt');f.set('summary_de','Deutsche Beschreibung');f.set('documentation_de','Technische Dokumentation');
+ f.set('status_de','In Entwicklung');f.set('status_fa','در حال ساخت');
+ const localized=projectInput(f,d);
+ const edit=form();edit.set('status','Planned');edit.set('liveUrl','');edit.set('githubUrl','https://github.com/example/revised');edit.set('status_de','In Entwicklung');edit.set('status_fa','در حال ساخت');
+ const changed=projectInput(edit,localized);
+ assert.equal(changed.githubUrl,'https://github.com/example/revised');
+ assert.equal(changed.liveUrl,undefined);
+ assert.equal(changed.links.length,1);assert.equal(changed.links[0].primary,true);
+ assert.equal(changed.translations.de.title,'Projekt');assert.equal(changed.translations.de.documentation,'Technische Dokumentation');
+ assert.equal(changed.translations.de.status,'Geplant');assert.equal(changed.translations.fa.status,'برنامه‌ریزی شده');
+ edit.set('status','Live');assert.throws(()=>projectInput(edit,localized),/demo URL/);
+ edit.set('status','Planned');edit.set('githubUrl','https://github.com/example');assert.throws(()=>projectInput(edit,localized),/repository URL/);
+});

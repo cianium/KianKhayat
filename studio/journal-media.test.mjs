@@ -48,7 +48,8 @@ test('published-only media, valid video byte ranges, separate covers, featured a
   assert.equal((await request(mp4,{headers:{Range:'bytes=999999999-'}})).status,416);
   assert.equal((await request(mp4,{headers:{Range:'bytes=0-1,4-5'}})).status,416);
   const head=await request(mp4,{method:'HEAD'});assert.equal(head.status,200);assert.equal(head.body.length,0);
-  const home=await request('/');assert.match(home.body.toString(),/journal-featured/);assert.match(home.body.toString(),/picture/);assert.doesNotMatch(home.body.toString(),/PRIVATE ONLY/);
+  const root=await request('/');assert.equal(root.status,302);assert.equal(root.headers.location,'https://kiankhayat.me/articles/');
+  const home=await request('/journal/');assert.equal(home.status,200);assert.match(home.body.toString(),/journal-featured/);assert.match(home.body.toString(),/picture/);assert.doesNotMatch(home.body.toString(),/PRIVATE ONLY/);
   const saved=await request('/saved/');assert.match(saved.body.toString(),/data-saved-library/);assert.doesNotMatch(saved.body.toString(),/PRIVATE ONLY/);assert.match(saved.body.toString(),/noindex,follow/);
   await request('/en/video-article/',{headers:{'User-Agent':'ExampleCrawler'}});
   const counts=db.analytics('2000-01-01');assert.equal(counts.articles[0].views,1);

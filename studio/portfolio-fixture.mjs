@@ -2,6 +2,7 @@
 import {openStore} from './store.mjs';
 import {migrateLegacy} from './import-legacy.mjs';
 import {exportPortfolio} from './portfolio-export.mjs';
+import {projectInput} from './projects.mjs';
 import {importLegacyArticles} from './blog-migration.mjs';
 import sharp from 'sharp';
 const out=process.argv[2];if(!out)throw Error('Provide new fixture directory');
@@ -15,13 +16,23 @@ try{
  store.catalog.replaceProfileMedia('light',img,profile.revision,'ci');
  const archived=store.catalog.get('project','nightwalker-hub');
  store.catalog.save('project',archived.key,archived.data,'archived',archived.revision,'ci');
- const key='studio-fixture-project',data={slug:key,order:99,featured:true,title:'Studio fixture project',summary:'Synthetic release integration project',tags:['Astro'],status:'Planned',emoji:'🌐',colorA:'#DDB967',colorB:'#B08940',links:[],translations:{de:{title:'Studio-Testprojekt',summary:'Synthetisches Testprojekt',tags:['Astro'],status:'Geplant',links:[]},fa:{title:'پروژه آزمایشی استودیو',summary:'پروژه آزمایشی انتشار',tags:['Astro'],status:'برنامه‌ریزی شده',links:[]}}};
+ // Exercise owner-approved link and label edits for an existing verified project.
+ const personal=store.catalog.get('project','personal-hq'),form=new URLSearchParams();
+ for(const k of ['title','summary','documentation','status','order','emoji','colorA','colorB','githubUrl','liveUrl'])form.set(k,String(personal.data[k]??''));
+ form.set('tags',personal.data.tags.join(', '));form.set('featured',personal.data.featured?'1':'0');
+ form.set('liveUrl','https://example.com/approved-demo');form.set('demoLabel','Approved Demo');
+ const edited=projectInput(form,personal.data);
+ store.catalog.save('project',personal.key,edited,'draft',personal.revision,'ci');
+ const key='studio-fixture-project',data={slug:key,order:99,featured:true,title:'Studio fixture project',summary:'Synthetic release integration project',shortSummary:'Synthetic short card',frameworks:['Astro'],tags:['Astro'],status:'Planned',emoji:'🌐',colorA:'#DDB967',colorB:'#B08940',links:[],translations:{de:{title:'Studio-Testprojekt',summary:'Synthetisches Testprojekt',tags:['Astro'],status:'Geplant',links:[]},fa:{title:'پروژه آزمایشی استودیو',summary:'پروژه آزمایشی انتشار',tags:['Astro'],status:'برنامه‌ریزی شده',links:[]}}};
  store.catalog.save('project',key,data,'draft',0,'ci');
  store.catalog.replaceProjectCover(key,img,1,'ci');
  const cert='studio-fixture-diploma';
  store.catalog.save('certificate',cert,{slug:cert,order:99,name:'Studio fixture diploma',issuer:'Synthetic issuer',date:'Jan 2026',category:'studio',description:'Synthetic document',emoji:'🎓',translations:{de:{name:'Testzertifikat',issuer:'Testinstitut',date:'Jan. 2026',description:'Synthetisches Dokument',category:'studio'},fa:{name:'مدرک آزمایشی',issuer:'مؤسسه آزمایشی',date:'ژانویه ۲۰۲۶',description:'مدرک آزمایشی',category:'studio'}}},'draft',0,'ci');
  store.catalog.replaceCertificateMedia(cert,'image',img,1,'ci');
- store.save({language:'en',slug:'public-studio-fixture',title:'Studio published fixture',summary:'Public integration summary',body:'Published article body',status:'published'});
+ const publicId=store.save({language:'en',slug:'public-studio-fixture',title:'Studio published fixture',summary:'Public integration summary',body:'Published article body',status:'draft'});
+ const publicCover=store.addAsset(publicId,img,store.find(publicId).revision,'image/webp');
+ const publicArticle=store.find(publicId);
+ store.save({...publicArticle,cover:publicCover,cover_alt:'Published fixture cover',status:'published'},publicId,publicArticle.revision,'ci');
  store.save({language:'en',slug:'private-studio-fixture',title:'Private fixture',summary:'PRIVATE_FIXTURE_SECRET',body:'Private integration body',status:'draft'});
  await importLegacyArticles(store);
  const legacy=store.list().find(a=>a.slug==='learning-german-as-a-developer-a-systems-approach'&&a.language==='en');

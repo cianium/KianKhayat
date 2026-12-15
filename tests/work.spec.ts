@@ -64,14 +64,14 @@ test('featured selection, thumbnails, detail layouts and accessibility',async({p
 });
 
 async function certificateFixture(page:any,media:object) {
-  await page.route('**/work/',async(route:any)=>{
+  await page.route('**/certificates/',async(route:any)=>{
     const response=await route.fetch();const {document}=parseHTML(await response.text());
     const script=document.getElementById('cert-data')!;const data=JSON.parse(script.textContent!);
     Object.assign(data[0],media);script.textContent=JSON.stringify(data).replace(/</g,'\\u003c');
     await route.fulfill({response,body:document.toString()});
   });
-  await ready(page,'/work/');await page.locator('[data-tab="certificates"]').click();
-  await page.locator('.cert-card').first().click();
+  await ready(page,'/certificates/');
+  await page.locator('.cert-card [data-cert-preview]').first().click();
 }
 test('certificate image, PDF download, credential link and focus return',async({page})=>{
   await certificateFixture(page,{image:'/photo.jpg',pdf:'/test-certificate.pdf',credentialUrl:'https://example.com/credential'});
@@ -84,14 +84,14 @@ test('certificate image, PDF download, credential link and focus return',async({
   const stream=await download.createReadStream();let received='';
   for await(const chunk of stream!)received+=chunk.toString();
   expect(received).toBe(testPDF());
-  await page.keyboard.press('Escape');await expect(page.locator('.cert-card').first()).toBeFocused();
+  await page.keyboard.press('Escape');await expect(page.locator('.cert-card [data-cert-preview]').first()).toBeFocused();
 });
 test('PDF-only preview and failed-image fallback keep the file reachable',async({page})=>{
   await certificateFixture(page,{pdf:'/test-certificate.pdf'});
   await expect(page.locator('#cert-modal-img object')).toHaveAttribute('data','/test-certificate.pdf');
   await expect(page.locator('#cert-file-actions a')).toHaveAttribute('href','/test-certificate.pdf');
   await page.keyboard.press('Escape');await expect(page.locator('#cert-modal-img object')).toHaveCount(0);
-  await page.unroute('**/work/');
+  await page.unroute('**/certificates/');
   await certificateFixture(page,{image:'/missing-test-image.png'});
   await expect(page.locator('#cert-modal-img')).toContainText('Preview unavailable');
   await expect(page.locator('#cert-file-actions a')).toHaveAttribute('href','/missing-test-image.png');
@@ -126,4 +126,49 @@ test('verified source and demo buttons remain correct as the project catalog gro
     await expect(page.locator('h1')).toContainText('Barbershop Cloud');
     await expect(page.locator('.project-detail>.project-cover img')).toHaveAttribute('src',/mw9ybp1f-2way4os6\.png/);
   }
+});
+
+test('Work and credentials are independent localized pages; framework metadata is visible',async({page})=>{
+  test.setTimeout(90000);
+  for(const [lang,port] of [['en',4322],['de',4323],['fa',4324]] as const){
+    const origin='http://127.0.0.1:'+port;
+    await ready(page,origin+'/work/');
+    await expect(page.locator('#certs-grid')).toHaveCount(0);
+    await expect(page.locator('.portfolio-card .portfolio-stack')).toHaveCount(expectedProjectCount);
+    await expect(page.locator('.portfolio-card').filter({has:page.locator('a[href="/work/personal-hq/"]')}).locator('.portfolio-frameworks')).toContainText('Astro');
+    await page.setViewportSize({width:360,height:800});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await page.locator('.work-hero-meta a[href="/certificates/"]').click();
+    await expect(page).toHaveURL(origin+'/certificates/');
+    await expect(page.locator('html')).toHaveAttribute('lang',lang);
+    await expect(page.locator('#certs-grid')).toBeVisible();
+    await expect(page.locator('.project-card')).toHaveCount(0);
+    await ready(page,origin+'/work/personal-hq/');
+    await expect(page.locator('.project-detail-stack .portfolio-frameworks')).toContainText('Astro');
+  }
+});
+
+test('certificate detail routes, language switching and files without JavaScript',async({browser,page})=>{
+ test.setTimeout(90000);
+ const context=await browser.newContext({javaScriptEnabled:false});
+ const staticPage=await context.newPage();
+ for(const port of [4322,4323,4324]){
+  const origin='http://127.0.0.1:'+port;
+  await staticPage.goto(origin+'/certificates/');
+  const link=staticPage.locator('.credential-actions a').first();
+  const href=await link.getAttribute('href');
+  expect(href).toMatch(/^\/certificates\/[a-z0-9-]+\/$/);
+  await link.click();
+  await expect(staticPage.locator('.credential-detail h1')).not.toBeEmpty();
+  await expect(staticPage.locator('.credential-information dl')).toBeVisible();
+  await expect(staticPage.locator('link[hreflang]')).toHaveCount(4);
+  await staticPage.setViewportSize({width:360,height:800});
+  expect(await staticPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await context.close();
+ await ready(page,'/certificates/');
+ await page.locator('#cert-search').fill('zz-no-match-zz');
+ await expect(page.locator('[data-cert-empty]')).toBeVisible();
+ await page.locator('#cert-search').fill('');
+ await expect(page.locator('[data-cert-empty]')).not.toBeVisible();
 });

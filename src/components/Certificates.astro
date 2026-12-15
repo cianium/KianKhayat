@@ -1,5 +1,8 @@
 ---
 import {localized} from "../data/localized";
+import {siteLanguage} from "../data/sites";
+import {ui} from "../data/interface";
+import {displayName} from "../data/translate";
 import {getCollection} from 'astro:content';
 const months:Record<string,number>={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
 const dateValue=(s:string)=>{const [month,year]=s.split(' ');return Number(year)*12+months[month]};
@@ -9,10 +12,14 @@ const labels:Record<string,string>={goethe:'🇩🇪 Goethe',python:'🐍 Python
 ---
 {certs.map(({data:c},i)=><>
   {(i===0 || c.date.split(' ')[1]!==certs[i-1].data.date.split(' ')[1]) && <div class="cert-year-marker" data-year={c.date.split(' ')[1]}>{c.date.split(' ')[1]}</div>}
-  <div class="cert-card fade-up" data-cat={c.category} data-name={c.name.toLowerCase()} data-year={c.date.split(' ')[1]} data-cert={c.slug} tabindex="0" role="button" aria-label={`View certificate: ${c.name}`}>
-    <div class="cert-thumb">{c.image?<img src={c.image} alt="" loading="lazy" width="108" height="124"/>:<span>{c.pdf?'PDF':c.emoji}</span>}</div>
-    <div class="cert-body"><div class="cert-cat-label">{labels[c.category] || c.category}</div><div class="cert-name" data-localized={localized(c.name,c.translations.de?.name,c.translations.fa?.name)}>{c.name}</div><div class="cert-issuer" data-localized={localized(c.issuer,c.translations.de?.issuer,c.translations.fa?.issuer)}>{c.issuer}</div></div>
-    <div class="cert-footer"><div class="cert-date" data-localized={localized(c.date,c.translations.de?.date,c.translations.fa?.date)}>{c.date}</div></div>
-  </div>
+  <article class="cert-card fade-up credential-card" data-cat={c.category} data-name={c.name.toLowerCase()} data-search={[c.name,c.issuer,c.description,c.category,...Object.values(c.translations).flatMap(t=>t?[t.name,t.issuer,t.description]:[])].join(' ')} data-year={c.date.split(' ')[1]} data-cert={c.slug}>
+    <a class="credential-cover" href={`/certificates/${c.slug}/`} tabindex="-1" aria-hidden="true"><div class="cert-thumb">{c.image?<img src={c.image} alt="" loading="lazy" width="600" height="400"/>:<span>{c.pdf?'PDF':c.emoji}</span>}</div></a>
+    <div class="credential-copy">
+      <div class="cert-body"><div class="cert-cat-label">{labels[c.category] || c.category}</div><h2 class="cert-name" data-localized={localized(c.name,c.translations.de?.name,c.translations.fa?.name)}>{c.name}</h2><div class="cert-issuer" data-localized={localized(c.issuer,c.translations.de?.issuer,c.translations.fa?.issuer)}>{c.issuer}</div></div>
+      <div class="cert-footer"><div class="cert-date" data-localized={localized(c.date,c.translations.de?.date,c.translations.fa?.date)}>{c.date}</div></div>
+      <p class="credential-summary" data-no-translate>{displayName((siteLanguage==='en'?c.description:c.translations[siteLanguage]?.description||c.description),siteLanguage)}</p>
+      <div class="credential-actions" data-no-translate><a class="project-link primary" href={`/certificates/${c.slug}/`}>{ui('certificateDetails',siteLanguage)}</a><button type="button" class="project-link" data-cert-preview aria-label={`${ui('certificatePreview',siteLanguage)}: ${displayName((siteLanguage==='en'?c.name:c.translations[siteLanguage]?.name||c.name),siteLanguage)}`}>{ui('certificatePreview',siteLanguage)}</button></div>
+    </div>
+  </article>
 </>)}
 <script type="application/json" id="cert-data" set:html={JSON.stringify(certs.map(c=>c.data)).replace(/</g,'\\u003c')} />

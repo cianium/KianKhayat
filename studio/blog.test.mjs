@@ -48,8 +48,13 @@ test('public journal filters and outline are escaped and locale-aware',()=>{
 test('blog host lists only published articles, translations and assets',async()=>{
  const db=openStore(':memory:');migrateLegacy(root,db);await importLegacyArticles(db);
  const server=createStudio({owner:'owner@gmail.com',subject:''},db);await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const get=path=>new Promise((resolve,reject)=>{const req=http.request({hostname:'127.0.0.1',port:server.address().port,path,headers:{Host:'blog.kiankhayat.me'}},res=>{const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>resolve({status:res.statusCode,body:Buffer.concat(chunks).toString()}))});req.on('error',reject);req.end()});
+ const get=(path,headers={})=>new Promise((resolve,reject)=>{const req=http.request({hostname:'127.0.0.1',port:server.address().port,path,headers:{Host:'blog.kiankhayat.me',...headers}},res=>{const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(chunks).toString()}))});req.on('error',reject);req.end()});
  try{
+  for(const [suffix,host] of [['','kiankhayat.me'],['?ui=fa','fa.kiankhayat.me'],['?ui=de','de.kiankhayat.me'],['?ui=evil.example','kiankhayat.me']]){
+   const redirect=await get('/'+suffix);assert.equal(redirect.status,302);assert.equal(redirect.headers.location,'https://'+host+'/articles/');
+  }
+  assert.equal((await get('/journal/')).status,200);
+  assert.deepEqual(JSON.parse((await get('/public/articles.json')).body).articles,[]);
   const slug='why-discipline-is-the-ultimate-ai-advantage',rows=db.list().filter(a=>a.slug===slug);
   const en=rows.find(a=>a.language==='en'),fa=rows.find(a=>a.language==='fa');
   assert.equal((await get('/en/'+slug+'/')).status,404);
@@ -59,8 +64,37 @@ test('blog host lists only published articles, translations and assets',async()=
   const detail=await get('/fa/'+slug+'/');assert.equal(detail.status,200);assert.match(detail.body,/hreflang="en"/);assert.doesNotMatch(detail.body,/hreflang="de"/);
   assert.equal((await get(db.find(en.id).cover)).status,200);
   assert.equal((await get('/de/'+slug+'/')).status,404);
+  const index=await get('/public/articles.json',{Origin:'https://fa.kiankhayat.me'});
+  assert.equal(index.headers['access-control-allow-origin'],'https://fa.kiankhayat.me');
+  assert.equal(index.headers['cache-control'],'no-store');
+  const data=JSON.parse(index.body);assert.equal(data.articles.length,2);
+  assert.ok(data.articles.every(a=>a.cover&&a.cover.startsWith('/article-media/')&&!Object.hasOwn(a,'body')&&!Object.hasOwn(a,'revision')));
+  assert.equal((await get('/public/articles.json',{Origin:'https://evil.example'})).headers['access-control-allow-origin'],undefined);
+  const current=db.find(fa.id);db.save({...current,status:'draft'},fa.id,current.revision);
+  assert.equal(JSON.parse((await get('/public/articles.json')).body).articles.length,1);
+  const unpublished=db.find(fa.id);db.save({...unpublished,status:'published'},fa.id,unpublished.revision);
   assert.equal((await get('/?lang=fa')).status,200);
   assert.match((await get('/?lang=fa')).body,/href="\/fa\//);assert.doesNotMatch((await get('/?lang=fa')).body,/href="\/en\/why-discipline/);
   assert.equal((await get('/blog.css')).status,200);assert.equal((await get('/blog-ui.js')).status,200);
  }finally{await new Promise(r=>server.close(r));db.close()}
+});
+
+test('journal footer links to the matching public privacy notice',()=>{
+ const rows=[];
+ for(const [ui,host] of [['en','kiankhayat.me'],['de','de.kiankhayat.me'],['fa','fa.kiankhayat.me']]){
+  const html=blogHome(rows,new URLSearchParams({ui}));
+  assert.ok(html.includes('href="https://'+host+'/privacy/"'));
+ }
+});
+
+test('journal uses the shared portfolio chrome, original article routes and localized navigation',()=>{
+ for(const [locale,host] of [['en','kiankhayat.me'],['de','de.kiankhayat.me'],['fa','fa.kiankhayat.me']]){
+  const html=blogHome([],new URLSearchParams({ui:locale}));
+  assert.match(html,/class="nav-logo"/);assert.match(html,/class="site-footer"/);
+  assert.match(html,/id="theme-checkbox"/);assert.match(html,/href="\/portfolio-chrome.css"/);
+  for(const path of ['/','/work/','/certificates/','/articles/','/contact/','/privacy/'])assert.ok(html.includes('href="https://'+host+path+'"'));
+  assert.ok(html.includes('href="/saved/?ui='+locale+'"'));
+  // Interface language choices are not evidence of translated article content.
+  assert.doesNotMatch(html,/<a[^>]*hreflang=/);
+ }
 });

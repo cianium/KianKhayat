@@ -1,0 +1,20 @@
+---
+import {type PublicPost} from '../data/studio-public';
+import {journalCover,journalPostURL,journalDirection,journalLanguage,journalDate} from '../data/journal-index';
+import {siteLanguage} from '../data/sites';
+import {ui} from '../data/interface';
+import ArticleCover from './ArticleCover.astro';
+interface Props {post:PublicPost}
+const {post}=Astro.props;
+const url=journalPostURL(post),language=journalLanguage(post.language,siteLanguage),date=journalDate(post,siteLanguage);
+---
+<article class="journal-index-card editorial-card" data-article-filter-card data-language={post.language} data-search={[post.title,post.summary,post.category,post.tags,language].filter(Boolean).join(' ')} lang={post.language} dir={journalDirection(post.language)} data-no-translate>
+  <a class="editorial-cover-link" href={url} tabindex="-1" aria-hidden="true"><ArticleCover cover={journalCover(post.cover)} mobile={journalCover(post.cover_mobile)} alt={post.cover_alt||post.title} category={post.category||language}/></a>
+  <div class="editorial-copy">
+    <div class="article-cats"><span class="article-cat">{language}</span>{post.category&&<span class="article-cat">{post.category}</span>}{post.featured&&<span class="article-cat editorial-featured" lang={siteLanguage}>{ui('featured',siteLanguage)}</span>}</div>
+    <h3 class="journal-index-title"><a href={url}>{post.title}</a></h3>
+    <p class="article-summary">{post.summary}</p>
+    <div class="article-meta">{date&&<span>{date}</span>}</div>
+    <div class="editorial-actions"><a class="project-link primary" href={url} lang={siteLanguage}>{ui('readArticle',siteLanguage)} <span aria-hidden="true">↗</span></a></div>
+  </div>
+</article>

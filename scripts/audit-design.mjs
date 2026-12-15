@@ -24,7 +24,7 @@ try {
     console.log(theme, path, state, `${violations.length} violations`);
   };
   for (const theme of ['light', 'dark']) {
-    for (const path of ['/', '/work/', '/articles/', '/contact/', '/privacy/', '/404.html']) {
+    for (const path of ['/', '/work/', '/certificates/', '/articles/', '/contact/', '/privacy/', '/404.html']) {
       await page.goto(`http://127.0.0.1:${theme === 'dark' ? 4324 : 4322}` + path);
       await page.locator('#page-loader').waitFor({ state: 'detached' });
       await page.evaluate(t => { document.documentElement.dataset.theme = t; localStorage.setItem('theme', t); }, theme);
@@ -54,10 +54,9 @@ try {
         await page.locator('#ham-btn').click();
         await scan(theme, path, 'mobile-menu');
       }
-      if (path === '/work/') {
-        await page.locator('[data-tab="certificates"]').click();
+      if (path === '/certificates/') {
         await scan(theme, path, 'certificates');
-        await page.locator('.cert-card').first().click();
+        await page.locator('.cert-card [data-cert-preview]').first().click();
         await scan(theme, path, 'certificate-lightbox');
       }
       if (path === '/articles/') {

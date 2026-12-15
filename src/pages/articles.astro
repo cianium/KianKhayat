@@ -1,25 +1,47 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Articles from "../components/Articles.astro";
+import JournalIndexCard from "../components/JournalIndexCard.astro";
 import {ui} from '../data/interface';
 import {siteLanguage} from '../data/sites';
 import {studioPublic,journalURL} from '../data/studio-public';
-const journalLabels={en:['Latest from the Journal','Explore the blog'],de:['Neues aus dem Journal','Zum Blog'],fa:['تازه‌ترین نوشته‌های ژورنال','مشاهده بلاگ']}[siteLanguage];
-const posts=studioPublic.articles.filter(a=>a.language===siteLanguage).slice(0,9);
+const posts=[...studioPublic.articles].sort((a,b)=>Number(!!b.featured)-Number(!!a.featured));
 ---
 <Layout page="articles">
-<main class="page active" id="page-articles">
-<div class="section" style="padding-top: 120px;">
-<div class="container">
-<div class="section-header">
-<div class="section-eyebrow">Articles</div>
-<h1 class="section-title h1">Thinking Out Loud</h1>
-<p class="section-desc">Long-form essays exploring AI, language acquisition, software engineering, and discipline.</p>
-<a class="feed-link project-link" href="/rss.xml" data-no-translate>{ui('feed',siteLanguage)}</a>
-</div>
-{studioPublic.active && <section class="section-sm" data-no-translate aria-labelledby="journal-latest"><h2 id="journal-latest">{journalLabels[0]}</h2><a class="project-link feed-link" href={`${journalURL}/?ui=${siteLanguage}`}>{journalLabels[1]} ↗</a><div class="articles-list">{posts.map(a=><article class="article-card" lang={a.language} dir={siteLanguage==="fa"?"rtl":"ltr"}><div class="article-main"><h3><a href={`${journalURL}/${encodeURIComponent(a.language)}/${encodeURIComponent(a.slug)}/`}>{a.title}</a></h3><p class="article-summary">{a.summary}</p></div></article>)}</div></section>}
-<div class="articles-list stagger" id="articles-list"><Articles /></div>
-</div>
-</div>
+<main class="page active" id="page-articles" data-index-locale={siteLanguage} data-read-label={ui('readArticle',siteLanguage)} data-featured-label={ui('featured',siteLanguage)} data-all-label={ui('allLanguages',siteLanguage)}>
+  <section class="section article-index">
+    <div class="container">
+      <header class="article-index-hero">
+        <div>
+          <div class="section-eyebrow">Articles</div>
+          <h1 class="section-title h1">Thinking Out Loud</h1>
+          <p class="section-desc">Long-form essays exploring AI, language acquisition, software engineering, and discipline.</p>
+        </div>
+        <div class="index-tools" data-no-translate>
+          <a class="project-link" href={`${journalURL}/journal/?ui=${siteLanguage}`}>{ui('browseJournal',siteLanguage)} ↗</a>
+          <a class="project-link" href={`${journalURL}/saved/?ui=${siteLanguage}`}>{ui('savedArticles',siteLanguage)} ↗</a>
+          <a class="feed-link project-link" href="/rss.xml">{ui('feed',siteLanguage)}</a>
+          <a class="project-link" href={`${journalURL}/rss.xml`}>{ui('journalFeed',siteLanguage)} ↗</a>
+        </div>
+      </header>
+      <div class="article-index-controls" data-index-controls data-no-translate hidden>
+        <label>{ui('articleSearch',siteLanguage)}<input type="search" data-index-search maxlength="120" dir="auto" placeholder={ui('articleSearch',siteLanguage)}/></label>
+        <label>{ui('articleLanguage',siteLanguage)}<select data-index-language><option value="">{ui('allLanguages',siteLanguage)}</option></select></label>
+      </div>
+      <p class="article-index-empty" data-index-empty data-no-translate role="status" hidden>{ui('noArticleMatches',siteLanguage)}</p>
+      <section class="editorial-section" data-journal-section hidden={posts.length===0} data-no-translate aria-labelledby="journal-latest">
+        <h2 class="editorial-section-title" id="journal-latest">{ui('journalLatest',siteLanguage)}</h2>
+        <div class="editorial-grid" data-journal-grid>{posts.map(post=><JournalIndexCard post={post}/>)}</div>
+      </section>
+      <section class="editorial-section" data-archive-section aria-labelledby="original-archive">
+        <h2 class="editorial-section-title" id="original-archive" data-no-translate>{ui('articleArchive',siteLanguage)}</h2>
+        <div class="articles-list editorial-grid stagger" id="articles-list"><Articles /></div>
+      </section>
+    </div>
+  </section>
 </main>
+<script>
+  import {initArticleIndex} from '../scripts/article-index';
+  initArticleIndex();
+</script>
 </Layout>

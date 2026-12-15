@@ -1,0 +1,8 @@
+---
+interface Props {cover?:string;mobile?:string;alt?:string;category?:string;detail?:boolean}
+const {cover,mobile,alt='',category='KIAN JOURNAL',detail=false}=Astro.props;
+---
+<div class:list={['article-cover-frame',{'article-cover-detail':detail}]}>
+  <div class="article-cover-art" aria-hidden="true"><span class="cover-art-orbit"></span><span class="cover-art-label">{category}</span></div>
+  {cover && <picture><source media="(max-width: 600px)" srcset={mobile||cover}/><img class="article-cover" src={cover} alt={alt} loading={detail?'eager':'lazy'} decoding="async" width="1440" height="810"/></picture>}
+</div>

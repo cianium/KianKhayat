@@ -80,5 +80,8 @@
       "url": "https://kiankhayat.me",
       "primary": true
     }
+  ],
+  "frameworks": [
+    "Astro"
   ]
 }
