@@ -64,3 +64,13 @@ test('blog host lists only published articles, translations and assets',async()=
   assert.equal((await get('/blog.css')).status,200);assert.equal((await get('/blog-ui.js')).status,200);
  }finally{await new Promise(r=>server.close(r));db.close()}
 });
+
+test('journal distinguishes an empty archive from a missed Persian search',()=>{
+ const empty=blogHome([],new URLSearchParams('ui=fa'));
+ assert.match(empty,/هنوز مقاله‌ای منتشر نشده/);
+ assert.doesNotMatch(empty,/class="journal-filters"/);
+ const articles=[{id:1,title:'کِتاب‌خانه',language:'fa',slug:'books',summary:'',body:'',published_at:'2026-01-01'}];
+ const search=q=>blogHome(articles,new URLSearchParams({ui:'fa',q}));
+ assert.match(search('كتاب خانه'),/class="journal-card/);
+ assert.match(search('ورزش'),/class="journal-empty"/);
+});

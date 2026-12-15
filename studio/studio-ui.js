@@ -166,3 +166,32 @@
   }
  }
 })();
+(() => {
+ const dialog=document.querySelector('.finder');
+ const trigger=document.querySelector('.finder-toggle');
+ if(!dialog?.showModal || !trigger)return;
+ const input=dialog.querySelector('input');
+ const links=Array.from(document.querySelectorAll('#sidebar-content nav a'),a=>a.cloneNode(true));
+ dialog.querySelector('[data-links]').append(...links);
+ const normalize=value=>value.replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c]/g,'');
+ function filter(){
+  const query=normalize(input.value);
+  for(const a of links)a.hidden=!normalize(a.textContent).includes(query);
+  dialog.querySelector('[role=status]').textContent=links.every(a=>a.hidden)?'بخشی پیدا نشد.':'';
+ }
+ trigger.hidden=false;
+ trigger.addEventListener('click',()=>{
+  input.value='';
+  filter();
+  dialog.showModal();
+  input.focus();
+ });
+ input.addEventListener('input',filter);
+ input.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!event.isComposing){event.preventDefault();dialog.close();return;}
+  if(event.key==='Enter'&&!event.isComposing){
+   event.preventDefault();
+   links.find(a=>!a.hidden)?.click();
+  }
+ });
+})();

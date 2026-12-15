@@ -35,3 +35,38 @@
   window.addEventListener('storage',e=>{if(e.key===key)render()});render();
  }
 })();
+
+(() => {
+ const button=document.querySelector('[data-text-size]');
+ const prose=document.querySelector('.journal-prose');
+ if(!button||!prose)return;
+ const key='journal-large-text';
+ function setLarge(enabled){
+  prose.classList.toggle('large-text',enabled);
+  button.setAttribute('aria-pressed',String(enabled));
+  window.dispatchEvent(new Event('resize'));
+ }
+ try{setLarge(localStorage.getItem(key)==='true')}catch{}
+ button.hidden=false;
+ button.addEventListener('click',()=>{
+  const enabled=!prose.classList.contains('large-text');
+  setLarge(enabled);
+  try{localStorage.setItem(key,String(enabled))}catch{}
+ });
+})();
+
+(() => {
+ const toggle=document.querySelector('.more-filters');
+ if(!toggle)return;
+ const narrow=matchMedia('(max-width:760px)');
+ const controls=[...toggle.form.querySelectorAll('select')];
+ let expanded=controls.some(field=>field.value);
+ function sync(){
+  toggle.hidden=!narrow.matches;
+  toggle.setAttribute('aria-expanded',String(!narrow.matches||expanded));
+  for(const field of controls)field.closest('label').hidden=narrow.matches&&!expanded;
+ }
+ toggle.addEventListener('click',()=>{expanded=!expanded;sync()});
+ narrow.addEventListener('change',sync);
+ sync();
+})();
