@@ -3,7 +3,12 @@ import {languageURL,siteLanguage} from '../data/sites';
 import {renderSiteHeader} from '../../studio/site-chrome.mjs';
 interface Props {page:string}
 const path=Astro.props.page==='404'?'/':Astro.url.pathname;
-const header=renderSiteHeader({locale:siteLanguage,page:Astro.props.page,languageHref:(lang:typeof siteLanguage)=>languageURL(lang,path)});
+const header=renderSiteHeader({locale:siteLanguage,page:Astro.props.page,languageHref:(lang:typeof siteLanguage)=>languageURL(lang,path)})
+  // Only the portfolio hamburger menu goes directly to the blog archive.
+  // Empty lang keeps all articles and selects the legacy-compatible reader route,
+  // rather than the bare-root redirect back to the portfolio.
+  .replace('<a class="nav-link" href="/articles/" data-nav="articles">', '<a class="nav-link" href="https://blog.kiankhayat.me/?ui='+siteLanguage+'&amp;lang=" data-nav="articles">')
+  .replace('<a class="nav-link active" href="/articles/" data-nav="articles" aria-current="page">', '<a class="nav-link active" href="https://blog.kiankhayat.me/?ui='+siteLanguage+'&amp;lang=" data-nav="articles" aria-current="page">');
 ---
 <svg aria-hidden="true" focusable="false" height="0" style="position:absolute" width="0">
 <defs>

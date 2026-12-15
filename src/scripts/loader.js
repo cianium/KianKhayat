@@ -9,10 +9,11 @@
 
   const HIDE_CLASS = "is-hidden";
   const FADE_DURATION = 400;
-  // Do not intentionally delay access to ready content.
-  const MIN_VISIBLE = 0;
+  // Keep the loader on screen long enough to enjoy the animation.
+  // 2400ms = exactly two full bounces (the bounce cycle is 1.2s).
+  const MIN_VISIBLE = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2400;
   // Safety net: never keep visitors waiting longer than this.
-  const MAX_VISIBLE = 3500;
+  const MAX_VISIBLE = 8000;
 
   let hidden = false;
 
