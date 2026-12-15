@@ -149,3 +149,28 @@ test('mobile menu dismisses outside, on scroll, Escape and navigation in all loc
   await expect(menu.locator('[data-nav="certificates"]')).toHaveAttribute('aria-current','page');
  }
 });
+
+test('contact has one horizontal icon-only row, original destinations and working form layout in three languages',async({page})=>{
+ test.setTimeout(90000);
+ const labels=['Email Kian','GitHub profile','Instagram profile','WhatsApp contact','LinkedIn profile','X profile'];
+ for(const port of [4322,4323,4324]){
+  await ready(page,'http://127.0.0.1:'+port+'/contact/');
+  const row=page.locator('.contact-social-row'),icons=row.locator('a');
+  await expect(row).toHaveCount(1);await expect(icons).toHaveCount(6);
+  await expect(row.locator('a[href^="mailto:"]')).toHaveCount(1);
+  await expect(row.locator('a[href^="https://wa.me/"]')).toHaveCount(1);
+  for(const width of [320,360,390,1280]){
+   await page.setViewportSize({width,height:844});
+   for(const theme of ['light','dark']){
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    expect(await row.evaluate(el=>getComputedStyle(el).flexWrap)).toBe('nowrap');
+    const boxes=await icons.evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {y:r.y,width:r.width,height:r.height,text:el.textContent?.trim(),label:el.getAttribute('aria-label'),svg:!!el.querySelector('svg')}}));
+    expect(boxes.every(b=>b.y===boxes[0].y&&b.width>=44&&b.height>=44&&!b.text&&b.label&&b.svg)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(width===390)expect(await row.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await expect(page.locator('#contact-form-wrap')).toBeVisible();
+   }
+  }
+  await expect(icons.first()).toHaveAttribute('href','mailto:cian@kiankhayat.me');
+ }
+});
