@@ -99,37 +99,7 @@ case "${1:-preflight}" in
   [[ -f $state && ! -L $state ]] || fail 'No installed state; use new-install procedure'
   oldsha=$(cat "$state"); [[ $oldsha =~ ^[a-f0-9]{40}$ && $oldsha != "$sha" ]] || fail 'Invalid or already installed revision'
   oldimage="kian-studio:$oldsha"
-  container=$(compose ps -q studio); [[ -n $container && $container != * need python3; need sha256sum
-  exec 9>"$base/private/operation.lock"; flock -n 9 || fail 'Another Kian operation is running'
-  backup
-  compose run --rm --no-deps --pull never -v "$repo:/legacy:ro" studio node /app/import-legacy.mjs /legacy
-  compose exec -T studio node /app/blog-migration.mjs
-  printf 'Private catalog and article drafts imported. Nothing automatically published.\n'
- ;;
- backup)
-  installed; need python3; need sha256sum
-  exec 9>"$base/private/operation.lock"; flock -n 9 || fail 'Another Kian operation is running'
-  backup
- ;;
- export)
-  installed; id=${2:-}; [[ $id =~ ^[1-9][0-9]{0,11}$ ]] || fail 'Specify approved release ID'
-  exec 9>"$base/private/operation.lock"; flock -n 9 || fail 'Another Kian operation is running'
-  stamp=$(date -u +%Y%m%dT%H%M%SZ)-$$
-  path="/data/portfolio-$id-$stamp"; out="$base/private/bundles/$id-$stamp"
-  compose exec -T studio node /app/portfolio-export.mjs "$id" "$path"
-  install -d -m 700 "$out"
-  docker cp "$(compose ps -q studio):$path/." "$out/"
-  chmod -R go-rwx "$out"
-  printf 'Private bundle: %s\n' "$out"
- ;;
- status)
-  installed
-  compose ps; probe
-  container=$(compose ps -q studio); docker stats --no-stream "$container"
- ;;
- *) fail 'Use preflight | init-config | install --confirm-new-install | update --confirm-update | import | backup | export ID | status';;
-esac
-\n'* ]] || fail 'Exactly one existing running Kian Studio container required'
+  container=$(compose ps -q studio); [[ $container =~ ^[a-f0-9]{12,64}$ ]] || fail 'Exactly one existing running Kian Studio container required'
   [[ $(docker inspect --format '{{.Config.Image}}' "$container") == "$oldimage" ]] || fail 'Running image does not match installed state; investigate before updating'
   [[ $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || fail 'Existing Studio must be running for verified backup'
   docker image inspect "$oldimage" >/dev/null || fail 'Prior image missing; preserve recovery option'
@@ -175,5 +145,5 @@ esac
   compose ps; probe
   container=$(compose ps -q studio); docker stats --no-stream "$container"
  ;;
- *) fail 'Use preflight | init-config | install --confirm-new-install | import | backup | export ID | status';;
+ *) fail 'Use preflight | init-config | install --confirm-new-install | update --confirm-update | import | backup | export ID | status';;
 esac
