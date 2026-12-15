@@ -1,6 +1,7 @@
 // Trusted operator CLI. Build to a new directory only. Never change live Nginx roots.
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync,mkdirSync,existsSync,rmSync,renameSync,cpSync,writeFileSync,realpathSync,readFileSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,existsSync,rmSync,renameSync,cpSync,writeFileSync,realpathSync,readFileSync,readdirSync,lstatSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join,resolve,dirname,sep} from 'node:path';
 import {applyBundle} from './portfolio-export.mjs';
@@ -27,6 +28,17 @@ try{
  writeFileSync(join(staging,'legacy-redirects.json'),JSON.stringify(redirects,null,2)+'\n');
  writeFileSync(join(staging,'legacy-redirects.conf'),nginxRedirects(redirects));
  writeFileSync(join(staging,'release.json'),JSON.stringify({id:manifest.id,digest:manifest.digest,commit,created_at:new Date().toISOString(),status:'built-not-deployed'},null,2)+'\n');
+ const fileHashes={};
+ const walk=(dir,relative='')=>{
+  for(const name of readdirSync(dir).sort()){
+   const path=join(dir,name),key=relative+name,stat=lstatSync(path);
+   if(stat.isDirectory())walk(path,key+'/');
+   else if(stat.isFile())fileHashes[key]={bytes:stat.size,sha256:createHash('sha256').update(readFileSync(path)).digest('hex')};
+   else throw Error('Unexpected release file type');
+  }
+ };
+ walk(staging);
+ writeFileSync(join(staging,'checksums.json'),JSON.stringify({schema:1,files:fileHashes},null,2)+'\n');
  if(existsSync(output))throw Error('Output already exists');
  renameSync(staging,output);staging=undefined;
  console.log('Verified build ready: '+output+' (not deployed)');

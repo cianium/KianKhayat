@@ -70,3 +70,7 @@ See docs/v10.11-release-audit.md for release gates and residual risks. Studio ha
 ## V10.12 release candidate
 
 See [the VPS release runbook](deploy/README.md). Use read-only preflight first. Installation is gated on an exact green main commit and refuses existing state; this is not an automatic updater. Nginx templates must be reviewed against actual server configuration and certificates. Backup timer is optional and static pointer rollback does not restore app/database. No live release has been performed.
+
+## V10.13 release audit corrections
+
+Project edits preserve existing localized metadata and equivalent URL labels. New links use HTTPS consistently with the exporter. Owner email is not emitted in the public OAuth initiation URL. Form transport cap accommodates three-language project documentation, with bounded 413/415 errors. Backups scrub deleted authentication records and vacuum the private copy. Release files are checksum-verified on staging and switching. See docs/v10.13-audit.md for limitations.

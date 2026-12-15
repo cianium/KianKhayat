@@ -16,7 +16,7 @@ function verifyDatabase(path){
 }
 function revokeCopy(path){
  const db=new DatabaseSync(path);
- try{db.exec('PRAGMA busy_timeout=5000; BEGIN IMMEDIATE; DELETE FROM sessions; DELETE FROM oauth; COMMIT; PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;')}
+ try{db.exec('PRAGMA busy_timeout=5000; PRAGMA secure_delete=ON; BEGIN IMMEDIATE; DELETE FROM sessions; DELETE FROM oauth; COMMIT; PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE; VACUUM;')}
  finally{db.close()}
 }
 export async function createBackup(source,destination){

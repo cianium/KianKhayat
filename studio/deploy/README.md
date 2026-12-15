@@ -46,7 +46,7 @@ Transfer the printed private bundle via a trusted encrypted channel to a separat
 node studio/portfolio-build.mjs /private/bundle /private/new-release
 ```
 
-ClamAV with current signatures is required for newly uploaded PDFs. Never use a CI synthetic fixture as a live release. Keep private bundle and credentials out of the webroot. Transfer the verified build output back securely. On the VPS, stage it:
+ClamAV with current signatures is required for newly uploaded PDFs. Never use a CI synthetic fixture as a live release. Keep private bundle and credentials out of the webroot. Transfer the verified build output back securely. The builder emits checksums.json; every staged file is checked before activation/rollback. This detects transfer corruption, not an attacker who can rewrite the manifest; use trusted transport and source. On the VPS, stage it:
 
 ```sh
 sudo bash studio/deploy/portfolio-switch.sh stage /private/new-release

@@ -5,7 +5,7 @@ export const projectStatuses=['Live','In Progress','Building','Planned'];
 const localizedStatus={fa:{Live:'زنده','In Progress':'در حال توسعه',Building:'در حال ساخت',Planned:'برنامه‌ریزی شده'},de:{Live:'Live','In Progress':'In Arbeit',Building:'In Entwicklung',Planned:'Geplant'}};
 export function projectInput(form,old={}){
  const field=(key,max,required=false)=>{const v=(form.get(key)||'').trim();if(v.length>max||(required&&!v))throw Error('Invalid '+key);return v};
- const link=key=>{const value=field(key,1000);if(!value)return undefined;const url=new URL(value);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('Invalid URL');return value};
+ const link=key=>{const value=field(key,1000);if(!value)return undefined;const url=new URL(value);if(url.protocol!=='https:'||url.username||url.password)throw Error('Invalid URL');return value};
  const slug=old.slug||field('slug',100,true);
  if(!slugPattern.test(slug)||slug.length>150)throw Error('Invalid slug');
  const orderRaw=field('order',6,true);
@@ -17,17 +17,33 @@ export function projectInput(form,old={}){
  const githubUrl=link('githubUrl'),liveUrl=link('liveUrl'),featured=form.get('featured')==='1';
  const emoji=field('emoji',24,true),colorA=field('colorA',7,true),colorB=field('colorB',7,true);
  if(![colorA,colorB].every(s=>/^#[0-9a-f]{6}$/i.test(s)))throw Error('Invalid color');
+ const sameURL=(a,b)=>{if(!a||!b)return false;try{return new URL(a).href===new URL(b).href}catch{return a===b}};
  const linksFor=(previous,lang)=>{
   const prior=Array.isArray(previous)?previous:[],oldGithub=old.githubUrl,oldLive=old.liveUrl;
-  const retained=prior.filter(l=>l.url!==oldGithub&&l.url!==oldLive&&l.url!==githubUrl&&l.url!==liveUrl);
   const labels={en:['Source Code','Live Demo'],fa:['کد منبع','دموی زنده'],de:['Quellcode','Live-Demo']}[lang];
-  return [...retained,...(githubUrl?[{label:labels[0],url:githubUrl}]:[]),...(liveUrl?[{label:labels[1],url:liveUrl,primary:true}]:[])];
+  const choices=[[oldGithub,githubUrl,labels[0],false],[oldLive,liveUrl,labels[1],true]];
+  const seen=new Set(),out=[];
+  for(const l of prior){
+   const index=choices.findIndex(([before,after])=>sameURL(l.url,before)||sameURL(l.url,after));
+   if(index<0){out.push(l);continue}
+   const [before,after]=choices[index];seen.add(index);
+   if(after&&!out.some(x=>sameURL(x.url,after)))out.push({...l,url:sameURL(before,after)?l.url:after});
+  }
+  choices.forEach(([before,after,label,primary],i)=>{
+   // Preserve the absence of an unchanged optional action in imported content.
+   if(after&&!seen.has(i)&&!sameURL(before,after)&&!out.some(x=>sameURL(x.url,after)))out.push({label,url:after,...(primary?{primary:true}:{})});
+  });
+  return out;
  };
  const translations={...old.translations};
  for(const lang of ['fa','de']){
   const prev=translations[lang]||{},t=field('title_'+lang,180),s=field('summary_'+lang,12000),doc=field('documentation_'+lang,40000);
   if(!t&&!s&&!doc&&!prev.title){delete translations[lang];continue}
-  translations[lang]={...prev,title:t||title,summary:s||summary,documentation:doc||undefined,tags,status:localizedStatus[lang][status],links:linksFor(prev.links,lang),emoji,colorA,colorB};
+  translations[lang]={...prev,title:t||title,summary:s||summary,documentation:doc||undefined,
+   tags:JSON.stringify(tags)===JSON.stringify(old.tags)?prev.tags??tags:tags,
+   status:status===old.status?prev.status??localizedStatus[lang][status]:localizedStatus[lang][status],
+   links:linksFor(prev.links,lang),emoji:emoji===old.emoji?prev.emoji??emoji:emoji,
+   colorA:colorA===old.colorA?prev.colorA??colorA:colorA,colorB:colorB===old.colorB?prev.colorB??colorB:colorB};
  }
  return {...old,slug,order:Number(orderRaw),featured,title,summary,documentation:documentation||undefined,tags,status,emoji,colorA,colorB,githubUrl,liveUrl,links:linksFor(old.links,'en'),translations};
 }

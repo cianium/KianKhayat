@@ -9,24 +9,7 @@ for c in python3 flock realpath curl nginx; do command -v "$c" >/dev/null || fai
 install -d -m 755 "$base" "$base/releases"
 exec 9>"$base/.switch.lock"; flock -n 9 || fail 'Another release switch is running'
 validate(){
- python3 - "$1" <<'PY'
-import os,json,re,sys,pathlib
-p=pathlib.Path(sys.argv[1])
-m=json.loads((p/'release.json').read_text())
-assert m['status']=='built-not-deployed' and type(m['id']) is int and m['id']>0
-assert re.fullmatch('[a-f0-9]{64}',m['digest']) and re.fullmatch('[a-f0-9]{40}',m['commit'])
-assert not p.is_symlink()
-for f in p.rglob('*'):
- assert not f.is_symlink() and (f.is_file() or f.is_dir()), 'Unsafe file '+str(f)
-for lang in ('en','de','fa'):
- root=p/'sites'/lang
- for file in ('index.html','work/index.html','articles/index.html','admin/index.html','404.html','robots.txt','sitemap.xml','rss.xml'):
-  assert (root/file).is_file(), 'Missing '+lang+'/'+file
- for f in root.rglob('*'):
-  assert not any(part.startswith('.') for part in f.relative_to(root).parts)
-  assert f.suffix.lower() not in ('.sqlite','.db','.pem','.key','.map','.env','.wal','.shm')
-print(str(m['id'])+'-'+m['digest'][:12]+'-'+m['commit'][:12])
-PY
+ python3 "$(dirname -- "$0")/verify-release.py" "$@"
 }
 point(){
  local id=$1 tmp="$base/.current.$$"
@@ -62,6 +45,7 @@ case "${1:-}" in
  initialize)
   id=${2:-}; [[ $id =~ ^[0-9]+-[a-f0-9]{12}-[a-f0-9]{12}$ && -d $base/releases/$id ]] || fail 'Invalid staged release'
   [[ ${3:-} == --confirm-before-nginx && ! -e $base/current && ! -L $base/current ]] || fail 'Initialize only before configuring new Nginx roots'
+  [[ $(validate "$base/releases/$id" --staged) == "$id" ]] || fail 'Staged release checksum failed'
   point "$id"
   echo 'Initialized pointer only; configure and test Nginx manually.'
  ;;
@@ -71,6 +55,8 @@ case "${1:-}" in
   [[ -L $base/current ]] || fail 'No current release; initialize before configuring Nginx'
   old=$(basename -- "$(realpath -e "$base/current")")
   [[ $old =~ ^[0-9]+-[a-f0-9]{12}-[a-f0-9]{12}$ && $(realpath -e "$base/current") == "$base/releases/$old" ]] || fail 'Current pointer not managed by this script'
+  [[ $(validate "$base/releases/$id" --staged) == "$id" ]] || fail 'Target release checksum failed'
+  [[ $(validate "$base/releases/$old" --staged) == "$old" ]] || fail 'Previous release checksum failed'
   nginx -t
   check_live "$old" || fail 'Current Nginx roots/TLS do not match the managed release'
   # This command does not change legacy redirects. Operator must reconcile

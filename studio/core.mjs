@@ -20,8 +20,8 @@ export function ownerAllowed(user,config,pinned){
 export async function formBody(req){
  if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']||''))throw Object.assign(Error('Unsupported content type'),{status:415});
  const declared=req.headers['content-length'];
- if(declared!==undefined&&(!/^[0-9]+$/.test(declared)||Number(declared)>900000))throw Object.assign(Error('Request too large'),{status:413});
+ if(declared!==undefined&&(!/^[0-9]+$/.test(declared)||Number(declared)>2200000))throw Object.assign(Error('Request too large'),{status:413});
  let size=0;const chunks=[];
- for await(const chunk of req){size+=chunk.length;if(size>900000)throw Object.assign(Error('Request too large'),{status:413});chunks.push(chunk)}
+ for await(const chunk of req){size+=chunk.length;if(size>2200000)throw Object.assign(Error('Request too large'),{status:413});chunks.push(chunk)}
  return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }

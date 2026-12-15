@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,appendFileSync,statSync} from 'node:fs';
+import {mkdtempSync,rmSync,appendFileSync,statSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import http from 'node:http';
@@ -30,6 +30,7 @@ test('online SQLite backup retains draft, published and private content, clears 
   const draft=db.save({language:'fa',slug:'private',title:'Private',summary:'Summary',body:'Secret',status:'draft'});
   const manifest=await createBackup(path,dir);
   assert.equal(manifest.sessions_revoked,true);assert.equal((statSync(join(dir,'studio.sqlite')).mode&0o777),0o600);
+  assert.ok(!readFileSync(join(dir,'studio.sqlite')).includes(Buffer.from(oauth.verifier)));assert.ok(!readFileSync(join(dir,'studio.sqlite')).includes(Buffer.from(oauth.state)));
   assert.ok(db.session(session));assert.equal(db.takeOAuth(oauth.id).state,oauth.state);
   assert.equal((await verifyBackup(dir)).sha256,manifest.sha256);
   db.save({...db.find(draft),title:'Later edit'},draft,1);
@@ -48,6 +49,7 @@ test('OAuth state is single use, secure cookies and security headers are present
  try{
   const start=await get('/auth/google');assert.equal(start.status,303);
   const url=new URL(start.headers.location);
+  assert.equal(url.searchParams.has('login_hint'),false);
   assert.equal(url.origin,'https://accounts.google.com');assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.equal(url.searchParams.get('redirect_uri'),'https://manage.kiankhayat.me/auth/callback');
   const cookie=start.headers['set-cookie'][0];assert.match(cookie,/^__Host-studio-oauth=/);assert.match(cookie,/Secure; HttpOnly; SameSite=Lax/);
   assert.equal((await get('/auth/callback?state=bad&code=fixture',{Cookie:cookie.split(';')[0]})).status,403);

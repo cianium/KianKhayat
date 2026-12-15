@@ -84,7 +84,7 @@ export function createStudio(config,store){
     const transaction=store.startOAuth();
     res.setHeader('Set-Cookie',cookie(OAUTH,transaction.id,600));
     const authorization=new URL('https://accounts.google.com/o/oauth2/v2/auth');
-    authorization.search=new URLSearchParams({client_id:config.clientId,redirect_uri:callback,response_type:'code',scope:'openid email',state:transaction.state,code_challenge:challenge(transaction.verifier),code_challenge_method:'S256',prompt:'select_account',login_hint:config.owner}).toString();
+    authorization.search=new URLSearchParams({client_id:config.clientId,redirect_uri:callback,response_type:'code',scope:'openid email',state:transaction.state,code_challenge:challenge(transaction.verifier),code_challenge_method:'S256',prompt:'select_account'}).toString();
     return redirect(res,authorization.href);
    }
    if(get&&path==='/auth/callback'){

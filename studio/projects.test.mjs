@@ -58,3 +58,20 @@ test('authenticated create, edit, feature, order, archive, restore and cover lif
   assert.equal(db.published().length,0);
  }finally{await new Promise(r=>server.close(r));db.close()}
 });
+
+test('editing imported project preserves translated metadata, custom link labels and equivalent URLs',()=>{
+ const db=openStore(':memory:');try{
+  migrateLegacy(root,db);
+  const old=db.catalog.get('project','barber-shop').data;
+  const f=new URLSearchParams();
+  for(const k of ['title','summary','documentation','status','order','emoji','colorA','colorB','githubUrl','liveUrl'])f.set(k,String(old[k]??''));
+  f.set('tags',old.tags.join(', '));f.set('featured',old.featured?'1':'0');
+  for(const l of ['fa','de'])for(const k of ['title','summary','documentation'])f.set(k+'_'+l,old.translations[l]?.[k]||'');
+  const next=projectInput(f,old);
+  assert.deepEqual(next.links,old.links);
+  for(const l of ['fa','de']){assert.deepEqual(next.translations[l].links,old.translations[l].links);assert.deepEqual(next.translations[l].tags,old.translations[l].tags);assert.equal(next.translations[l].status,old.translations[l].status)}
+  f.set('liveUrl','https://new.example.com/');
+  const changed=projectInput(f,old);assert.equal(changed.translations.fa.links[0].url,'https://new.example.com/');assert.equal(changed.translations.fa.links[0].label,old.translations.fa.links[0].label);
+  f.set('liveUrl','http://example.com');assert.throws(()=>projectInput(f,old),/Invalid URL/);
+ }finally{db.close()}
+});

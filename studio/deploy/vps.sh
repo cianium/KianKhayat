@@ -10,7 +10,7 @@ state="$base/private/installed-sha"
 fail(){ printf 'NO-GO: %s\n' "$*" >&2; exit 1; }
 need(){ command -v "$1" >/dev/null || fail "Missing $1"; }
 [[ $EUID == 0 ]] || fail 'Run as root using sudo after reviewing script.'
-for cmd in docker git curl flock ss awk stat df install grep free; do need "$cmd"; done
+for cmd in docker git curl flock ss awk stat df install grep free python3 sha256sum; do need "$cmd"; done
 docker compose version >/dev/null || fail 'Docker Compose v2 required'
 sha=$(git -C "$repo" rev-parse HEAD)
 [[ $sha =~ ^[a-f0-9]{40}$ ]] || fail 'Invalid checkout SHA'

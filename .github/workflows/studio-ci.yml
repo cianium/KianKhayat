@@ -62,6 +62,7 @@ jobs:
         run: |
           node studio/portfolio-fixture.mjs "$RUNNER_TEMP/kian-ci-bundle"
           node studio/portfolio-build.mjs "$RUNNER_TEMP/kian-ci-bundle" "$RUNNER_TEMP/kian-ci-release"
+          python3 studio/deploy/verify-release.py "$RUNNER_TEMP/kian-ci-release"
           for lang in en de fa; do
             test -f "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/studio-fixture-project/index.html"
             test ! -e "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/nightwalker-hub"
@@ -73,6 +74,8 @@ jobs:
           grep -q 'return 301 https://blog.kiankhayat.me/en/learning-german-as-a-developer-a-systems-approach/' "$RUNNER_TEMP/kian-ci-release/legacy-redirects.conf"
           ! grep -q 'python-is-not-just-a-language' "$RUNNER_TEMP/kian-ci-release/legacy-redirects.conf"
           ! grep -R -F 'PRIVATE_FIXTURE_SECRET' "$RUNNER_TEMP/kian-ci-release/sites"
+          printf '\nmodified\n' >> "$RUNNER_TEMP/kian-ci-release/sites/en/index.html"
+          if python3 studio/deploy/verify-release.py "$RUNNER_TEMP/kian-ci-release"; then echo 'Tampered build unexpectedly accepted'; exit 1; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
