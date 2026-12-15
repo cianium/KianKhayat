@@ -50,3 +50,5 @@ html[dir=rtl] .privacy-hero h1{line-height:1.35}
 @media(prefers-reduced-motion:reduce){.footer-social-icon{transition:none}.footer-social-icon:hover{transform:none}}
 
 .footer-brand-dot{color:var(--primary)}
+
+.ga4-controls{max-width:70rem;margin:1rem auto;padding:1rem;border:1px solid currentColor;border-radius:.75rem;line-height:1.6;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}.ga4-controls p{flex-basis:100%;margin:0}.ga4-controls button,.ga4-controls a{font:inherit;color:inherit;padding:.45rem .8rem;border:1px solid currentColor;border-radius:.5rem;background:transparent;cursor:pointer}.ga4-controls [hidden]{display:none!important}
