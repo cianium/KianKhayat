@@ -71,6 +71,15 @@
    body.setCustomValidity(body.value.length>60000?'متن بیش از حد مجاز است.':'');
    body.dispatchEvent(new Event('input',{bubbles:true}));
   };
+  const updateCovers=()=>{
+   const paths=['cover','cover_mobile','cover_social','cover_video'];
+   for(const name of paths){const value=form.elements[name].value.trim(),node=one('[data-cover-preview='+name+']'),empty=one('[data-cover-empty='+name+']'),valid=name==='cover_video'?videoPath(value):imagePath(value);if(!node)continue;
+    if(valid){if(node.getAttribute('src')!==value)node.setAttribute('src',value);if(name==='cover_video'){const poster=form.elements.cover.value.trim();if(imagePath(poster))node.setAttribute('poster',poster);else node.removeAttribute('poster')}}else if(node.hasAttribute('src')){node.removeAttribute('src');if(name==='cover_video')node.load()}
+    node.hidden=!valid;empty.hidden=valid;one('[data-clear-cover='+name+']').disabled=!value;
+   }
+  };
+  all('[data-clear-cover]').forEach(button=>button.addEventListener('click',()=>{const name=button.dataset.clearCover;if(name==='cover'&&(form.elements.cover_mobile.value||form.elements.cover_video.value)&&!window.confirm('با حذف کاور اصلی، کاور موبایل و ویدیویی نیز از این مقاله جدا می‌شوند. ادامه می‌دهی؟'))return;form.elements[name].value='';if(name==='cover'){form.elements.cover_mobile.value='';form.elements.cover_video.value=''}updateCovers();form.dispatchEvent(new Event('input',{bubbles:true}))}));
+  form.addEventListener('input',updateCovers);updateCovers();
   const setMode=value=>{
    active=value;editor.hidden=!value;body.closest('label').hidden=value;format.closest('label').hidden=value;
    // The visually hidden source textarea must not be a required, unfocusable control.
@@ -147,6 +156,6 @@
    if(active)sync();
    if(!body.value.trim()||body.value.length>60000){e.preventDefault();e.stopImmediatePropagation();changeTab('write');status.textContent='متن مقاله را کامل کن و محدودیت حجم را رعایت کن.';if(active)editor.focus();else body.focus()}
   },true);
-  return {active:()=>active,busy:()=>busy,insert};
+  return {active:()=>active,busy:()=>busy,insert,showTab:changeTab,updateCovers};
  };
 })();

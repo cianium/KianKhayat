@@ -36,7 +36,7 @@
   input.addEventListener('change',async()=>{
    const current=++generation;bitmap?.close();bitmap=null;if(canvas)canvas.hidden=true;if(img)img.hidden=false;status.textContent='';
    const file=input.files[0];if(!file||!canvas)return;
-   if(file.size>10*1024*1024){status.textContent='حجم تصویر بیش از حد مجاز است.';return}
+   if(file.size>10*1024*1024){status.textContent='حجم رسانه بیش از حد مجاز است.';return}
    try{const next=await createImageBitmap(file);if(current!==generation){next.close();return}if(next.width*next.height>40000000){next.close();throw Error('oversize')}bitmap=next;render()}catch{status.textContent='پیش‌نمایش تصویر ممکن نیست؛ فایل را بررسی کن.'}
   });
   crop?.addEventListener('change',render);
@@ -139,10 +139,10 @@
   const assets=document.querySelector('[data-article-assets]');
   assets?.addEventListener('click',e=>{
    const image=e.target.closest('[data-asset-insert]'),cover=e.target.closest('[data-asset-cover]'),video=e.target.closest('[data-asset-video]'),slot=e.target.closest('[data-asset-slot]');
-   if(image)insert('image',image.dataset.assetInsert);
-   if(video)insert('video',video.dataset.assetVideo);
-   if(slot&&['cover_mobile','cover_social','cover_video'].includes(slot.dataset.assetSlot)){articleForm.elements[slot.dataset.assetSlot].value=slot.dataset.assetSrc;queue();status.hidden=false;status.textContent='رسانه انتخاب شد؛ تنظیمات انتشار را بررسی کن.'}
-   if(cover){articleForm.elements.cover.value=cover.dataset.assetCover;queue();status.hidden=false;status.textContent='کاور انتخاب شد؛ توضیح کاور را در تنظیمات انتشار وارد کن.'}
+   if(image){writer?.showTab('write');insert('image',image.dataset.assetInsert)}
+   if(video){writer?.showTab('write');insert('video',video.dataset.assetVideo)}
+   if(slot&&['cover_mobile','cover_social','cover_video'].includes(slot.dataset.assetSlot)){articleForm.elements[slot.dataset.assetSlot].value=slot.dataset.assetSrc;writer?.updateCovers();writer?.showTab('publish');queue();status.hidden=false;status.textContent='رسانه انتخاب شد؛ تنظیمات انتشار را بررسی کن.';articleForm.querySelector('[data-writer-controls]').scrollIntoView({block:'start'})}
+   if(cover){articleForm.elements.cover.value=cover.dataset.assetCover;writer?.updateCovers();writer?.showTab('publish');queue();status.hidden=false;status.textContent='کاور انتخاب شد؛ توضیح کاور را در تنظیمات انتشار وارد کن.';articleForm.querySelector('[data-writer-controls]').scrollIntoView({block:'start'})}
   });
   const upload=document.querySelector('[data-article-upload]');
   if(upload){

@@ -78,3 +78,7 @@ Project edits preserve existing localized metadata and equivalent URL labels. Ne
 ## V10.14 Writer Studio
 
 Shayran-inspired writing workspace: status counters, categorized search, writing/SEO/publishing tabs, optional rich HTML editor, source editing, focus mode, estimated reading time and SEO preview. Conversion is authenticated and sanitized by the server; Markdown conversion is explicit and not lossless. Published content can be saved privately without unpublishing. Existing owner-only Google access and SQLite remain. See docs/v10.14-writer-studio.md. No Shayran production data or business modules are imported.
+
+## V10.16 final journal QA
+
+Cover preview/removal and media selection improvements, bounded range reads, inert saved library templates, extended browser tests. See docs/v10.16-final-journal-qa.md. All production changes remain subject to release gates.

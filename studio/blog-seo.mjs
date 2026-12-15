@@ -4,7 +4,7 @@ import {assetPattern} from './article-format.mjs';
 const authorId='https://kiankhayat.me/#person';
 const websiteId=BLOG+'/#website';
 const url=a=>BLOG+'/'+encodeURIComponent(a.language)+'/'+encodeURIComponent(a.slug)+'/';
-export const xml=value=>String(value??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+export const xml=value=>String(value??'').toWellFormed().replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const preciseDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z)?$/.test(value)&&Number.isFinite(Date.parse(value))?value:undefined;
 export function publicationDate(a){
  // Preserve original precision; a month-only archive has no exact original date.

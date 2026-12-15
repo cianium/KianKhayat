@@ -76,6 +76,6 @@ export function blogNotFound(){const t=dictionaries.en;return shell(t.notFound,'
 
 export function blogSaved(rows,params=new URLSearchParams()){
  const ui=uiLang(params.get('ui')),t=dictionaries[ui];
- const body='<main id="main" class="journal-home"><section class="journal-intro"><h1>'+t.savedArticles+'</h1><p>'+t.savedEmpty+'</p></section><p role="status" data-saved-count></p><div class="journal-grid" data-saved-library>'+rows.map(a=>'<div hidden data-saved-url="'+esc(BLOG+articlePath(a))+'">'+card(a,ui)+'<button type="button" class="reader-bookmark" data-remove-saved>'+t.bookmarked+'</button></div>').join('')+'</div><a class="back-link" href="'+query({ui})+'">'+t.home+'</a></main>';
+ const body='<main id="main" class="journal-home"><section class="journal-intro"><h1>'+t.savedArticles+'</h1><p>'+t.savedEmpty+'</p></section><p role="status" data-saved-count></p><div class="journal-grid" data-saved-library>'+rows.map(a=>'<template data-library-url="'+esc(BLOG+articlePath(a))+'">'+card(a,ui)+'<button type="button" class="reader-bookmark" data-remove-saved>'+t.bookmarked+'</button></template>').join('')+'</div><a class="back-link" href="'+query({ui})+'">'+t.home+'</a></main>';
  return shell(t.savedArticles,body,ui,{description:t.savedEmpty,canonical:BLOG+'/saved/',noindex:true});
 }

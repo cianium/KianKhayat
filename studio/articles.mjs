@@ -48,12 +48,21 @@ export function initArticles(db){
   for(const row of db.prepare('SELECT a.* FROM articles a WHERE NOT EXISTS(SELECT 1 FROM article_revisions r WHERE r.article_id=a.id AND r.revision=a.revision)').all())snapshot(row,'migration');
  });
  const asset=(id,sha)=>db.prepare('SELECT bytes,mime FROM article_assets WHERE article_id=? AND sha=?').get(id,sha);
+ // Read metadata without allocating the complete BLOB. A range is read synchronously
+ // from the same authorized immutable asset; only the selected bytes enter JS.
+ const assetMeta=(id,sha)=>db.prepare('SELECT mime,length(bytes) AS size FROM article_assets WHERE article_id=? AND sha=?').get(id,sha);
+ const mediaDescriptor=(id,sha,ext,publicOnly)=>{
+  if(publicOnly){const row=find(id);if(row?.status!=='published'||!referencedAssets(row).has('/article-media/'+id+'/'+sha+'.'+ext))return undefined}
+  const meta=assetMeta(id,sha);
+  if(!meta||meta.mime!==(ext==='mp4'?'video/mp4':'image/webp'))return undefined;
+  return {...meta,read:(start,length)=>db.prepare('SELECT substr(bytes,?,?) AS bytes FROM article_assets WHERE article_id=? AND sha=?').get(start+1,length,id,sha)?.bytes};
+ };
  const checkAssets=a=>{
   for(const key of ['cover','cover_mobile','cover_social','cover_video']){
    const path=a[key];if(!path)continue;const m=String(path).match(assetPattern);
    if(!m||Number(m[1])!==Number(a.id)||m[3]!== (key==='cover_video'?'mp4':'webp'))throw Error('Invalid cover');
   }
-  for(const path of referencedAssets(a)){const m=path.match(assetPattern),file=asset(a.id,m[2]);if(!file||file.mime!==(m[3]==='mp4'?'video/mp4':'image/webp'))throw Error('Missing media')}
+  for(const path of referencedAssets(a)){const m=path.match(assetPattern),file=assetMeta(a.id,m[2]);if(!file||file.mime!==(m[3]==='mp4'?'video/mp4':'image/webp'))throw Error('Missing media')}
  };
  const workspace=id=>{const row=db.prepare('SELECT * FROM article_workspaces WHERE article_id=?').get(id);return row&&{...row,data:JSON.parse(row.payload)}};
  const checkWorkspace=(id,expected)=>{if(expected!==undefined&&(workspace(id)?.token||'')!==expected)throw Error('Workspace conflict')};
@@ -121,12 +130,12 @@ export function initArticles(db){
    const token=randomUUID();db.prepare('INSERT INTO article_workspaces(article_id,base_revision,payload,updated_at,token) VALUES(?,?,?,?,?) ON CONFLICT(article_id) DO UPDATE SET base_revision=excluded.base_revision,payload=excluded.payload,updated_at=excluded.updated_at,token=excluded.token').run(id,expected,JSON.stringify({...a,status:'draft',scheduled_at:null}),new Date().toISOString(),token);return token;
   }),
   discardWorkspace:(id,expected,expectedWorkspace)=>transact(()=>{if(find(id)?.revision!==expected)throw Error('Revision conflict');checkWorkspace(id,expectedWorkspace);db.prepare('DELETE FROM article_workspaces WHERE article_id=?').run(id)}),
-  asset,assetList:id=>db.prepare('SELECT sha,mime,length(bytes) AS size FROM article_assets WHERE article_id=? ORDER BY sha').all(id),
+  asset,mediaDescriptor,assetList:id=>db.prepare('SELECT sha,mime,length(bytes) AS size FROM article_assets WHERE article_id=? ORDER BY sha').all(id),
   addAsset:(id,bytes,expected,mime='image/webp')=>transact(()=>{
    const row=find(id);if(!row||row.revision!==expected)throw Error('Revision conflict');
    if(mime==='image/webp'){if(mediaType(bytes)!=='image/webp')throw Error('Invalid image')}else if(mime!=='video/mp4'||bytes.length>16*1024*1024||bytes.length<12||bytes.toString('ascii',4,8)!=='ftyp')throw Error('Invalid video');
    const sha=createHash('sha256').update(bytes).digest('hex');
-   if(!asset(id,sha)){
+   if(!assetMeta(id,sha)){
     const limits=db.prepare("SELECT count(*) AS n,COALESCE(SUM(length(bytes)),0) AS size,COALESCE(SUM(mime='video/mp4'),0) AS videos FROM article_assets WHERE article_id=?").get(id);
     if(limits.n>=20||limits.size+bytes.length>64*1024*1024||mime==='video/mp4'&&limits.videos>=4)throw Error('Media limit');
     db.prepare('INSERT INTO article_assets(article_id,sha,bytes,mime) VALUES(?,?,?,?)').run(id,sha,bytes,mime);

@@ -8,7 +8,7 @@ import http from 'node:http';
 import sharp from 'sharp';
 import {openStore} from './store.mjs';
 import {createStudio} from './server.mjs';
-import {prepareVideo} from './video.mjs';
+import {prepareVideo,sendMedia} from './video.mjs';
 import {articleHTML,referencedAssets} from './article-format.mjs';
 import {articleImage} from './blog-seo.mjs';
 const a={language:'en',slug:'video-article',title:'Video article',summary:'Description',body:'Body',format:'html',status:'draft'};
@@ -58,4 +58,14 @@ test('published-only media, valid video byte ranges, separate covers, featured a
   db.save({...db.find(id),status:'draft'},id,2,'owner');assert.equal((await request(mp4,{headers:{Range:'bytes=0-31'}})).status,404);assert.equal((await request(social)).status,404);
   assert.equal(db.find(draft).status,'draft');
  }finally{await new Promise(r=>server.close(r));db.close()}
+});
+
+test('range and HEAD read only the required data after authorization',()=>{
+ const reads=[],bytes=Buffer.alloc(1024,65),file={mime:'video/mp4',size:bytes.length,read:(start,length)=>{reads.push([start,length]);return bytes.subarray(start,start+length)}};
+ const run=(method,range)=>{const response={writeHead(status,headers){this.status=status;this.headers=headers},end(data){this.body=data}};assert.equal(sendMedia({method,headers:range?{range}:{}},response,file,'mp4'),true);return response};
+ assert.equal(run('HEAD').status,200);assert.deepEqual(reads,[]);
+ assert.equal(run('GET','bytes=10-19').body.length,10);assert.deepEqual(reads,[[10,10]]);
+ assert.equal(run('GET','bytes=-5').body.length,5);assert.deepEqual(reads.at(-1),[1019,5]);
+ assert.equal(run('GET','bytes=2048-').status,416);assert.equal(reads.length,2);
+ assert.equal(run('HEAD','bytes=0-31').status,206);assert.equal(reads.length,2);
 });

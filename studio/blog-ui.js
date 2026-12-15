@@ -29,7 +29,8 @@
  if(library){
   const key='kian-journal-bookmarks-v1';
   const get=()=>{try{const data=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(data)?data.filter(v=>typeof v==='string').slice(0,200):[]}catch{return []}};
-  const render=()=>{const saved=new Set(get());let count=0;for(const row of library.querySelectorAll('[data-saved-url]')){row.hidden=!saved.has(row.dataset.savedUrl);if(!row.hidden)count++}document.querySelector('[data-saved-count]').textContent=String(count)};
+  const templates=new Map([...library.querySelectorAll('template[data-library-url]')].map(t=>[t.dataset.libraryUrl,t]));
+  const render=()=>{for(const row of library.querySelectorAll('[data-saved-url]'))row.remove();let count=0;for(const url of new Set(get())){const t=templates.get(url);if(!t)continue;const row=document.createElement('div');row.dataset.savedUrl=url;row.append(t.content.cloneNode(true));library.append(row);count++}document.querySelector('[data-saved-count]').textContent=String(count)};
   library.addEventListener('click',e=>{const row=e.target.closest('[data-remove-saved]')?.closest('[data-saved-url]');if(!row)return;try{localStorage.setItem(key,JSON.stringify(get().filter(v=>v!==row.dataset.savedUrl)));render()}catch{}});
   window.addEventListener('storage',e=>{if(e.key===key)render()});render();
  }

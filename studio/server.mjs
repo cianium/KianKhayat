@@ -47,7 +47,7 @@ export function createStudio(config,store){
    if(activeVideo>=4)return plain(res,429,'Video busy');
    activeVideo++;let done=false;const release=()=>{if(!done){done=true;activeVideo--}};res.once('finish',release);res.once('close',release);
   }
-  const file=publicOnly?store.publicAsset(Number(match[1]),match[2],ext):store.asset(Number(match[1]),match[2]);
+  const file=store.mediaDescriptor(Number(match[1]),match[2],ext,publicOnly);
   if(sendMedia(req,res,file,ext))return;return plain(res,404,'Not found');
  };
  const server=http.createServer({requestTimeout:30000,headersTimeout:10000,maxHeaderSize:16384,keepAliveTimeout:5000},async(req,res)=>{
@@ -62,7 +62,7 @@ export function createStudio(config,store){
    const get=req.method==='GET',post=req.method==='POST';
    if(!admin&&get&&path==='/blog.css')return send(res,200,blogCSS,'text/css; charset=utf-8');
    if(!admin&&get&&path==='/blog-ui.js')return send(res,200,blogScript,'text/javascript; charset=utf-8');
-   if(get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');
+   if(admin&&get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');
    if(admin&&get&&path==='/writer-ui.js')return send(res,200,writerScript,'text/javascript; charset=utf-8');
    if(admin&&get&&path==='/studio-ui.js')return send(res,200,uiScript,'text/javascript; charset=utf-8');
    if(get&&path==='/robots.txt')return plain(res,200,admin?'User-agent: *\nDisallow: /\n':robots);
@@ -80,6 +80,7 @@ export function createStudio(config,store){
      if(lang!==feedMatch[1])return plain(res,404,'Not found');
      return send(res,200,feed(store.published(),lang),'application/rss+xml; charset=utf-8');
     }
+    if(path==='/saved'){res.writeHead(308,{Location:'/saved/'+url.search});return res.end()}
     if(path==='/saved/')return send(res,200,blogSaved(store.published(),url.searchParams));
     if(path==='/')return send(res,200,blogHome(store.published(),url.searchParams));
     const match=path.match(/^\/([A-Za-z0-9-]{1,35})\/([a-z0-9-]{1,100})\/?$/);

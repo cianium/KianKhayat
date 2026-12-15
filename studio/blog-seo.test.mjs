@@ -21,6 +21,7 @@ test('XML and social data preserve escaping, dates and canonical article identit
  assert.equal(rss.querySelectorAll('item').length,1);
  assert.equal(rss.querySelector('item>title').textContent,a.title);
  assert.equal(rss.querySelector('item>description').textContent,a.summary);
+ assert.ok(feed([{...a,title:'Broken '+String.fromCharCode(0xd800)}]).includes('Broken '+String.fromCharCode(0xfffd)));
  assert.equal(rss.querySelector('item>guid').textContent,'https://blog.kiankhayat.me/en/example/');
  assert.doesNotMatch(feed([legacy]),/<pubDate>/);
  const meta=socialMetadata({title:a.title,description:a.summary,canonical:'https://blog.kiankhayat.me/en/example/',language:'en',article:legacy});

@@ -33,7 +33,9 @@ export async function prepareVideo(bytes){
 export function sendMedia(req,res,file,ext){
  const mime=ext==='mp4'?'video/mp4':'image/webp';
  if(!file||file.mime!==mime)return false;
- const bytes=Buffer.from(file.bytes.buffer,file.bytes.byteOffset,file.bytes.byteLength),length=bytes.length;
+ const length=file.size;
+ if(!Number.isSafeInteger(length)||length<=0)return false;
+ const load=(start,count)=>{const bytes=file.read(start,count);if(!bytes||bytes.byteLength!==count)throw Error('Media read failed');return Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength)};
  const headers={'Content-Type':mime,'Content-Length':length};
  if(ext==='mp4'){
   headers['Accept-Ranges']='bytes';
@@ -45,8 +47,10 @@ export function sendMedia(req,res,file,ext){
     else{start=Number(match[1]);end=match[2]?Math.min(Number(match[2]),length-1):length-1}
    }
    if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=length||end<start){res.writeHead(416,{'Content-Range':'bytes */'+length,'Accept-Ranges':'bytes'});res.end();return true}
-   res.writeHead(206,{...headers,'Content-Length':end-start+1,'Content-Range':'bytes '+start+'-'+end+'/'+length});res.end(req.method==='HEAD'?undefined:bytes.subarray(start,end+1));return true;
+   const payload=req.method==='HEAD'?undefined:load(start,end-start+1);
+   res.writeHead(206,{...headers,'Content-Length':end-start+1,'Content-Range':'bytes '+start+'-'+end+'/'+length});res.end(payload);return true;
   }
  }
- res.writeHead(200,headers);res.end(req.method==='HEAD'?undefined:bytes);return true;
+ const payload=req.method==='HEAD'?undefined:load(0,length);
+ res.writeHead(200,headers);res.end(payload);return true;
 }

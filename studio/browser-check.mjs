@@ -1,7 +1,10 @@
 // Test-only loopback adapter. No production auth bypass; no real Google credentials.
 import http from 'node:http';
 import assert from 'node:assert/strict';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {chromium} from '@playwright/test';
 import sharp from 'sharp';
 import {AxeBuilder} from '@axe-core/playwright';
@@ -51,7 +54,7 @@ try{
  await page.screenshot({path:'studio-test-results/dashboard-dark.png',fullPage:true});
  for(const width of [1440,820,390,320]){
   await page.setViewportSize({width,height:900});
-  for(const path of ['/','/profile','/projects','/certificates','/media','/inventory','/articles','/articles/new','/portfolio','/projects/new']){
+  for(const path of ['/','/profile','/projects','/certificates','/media','/inventory','/articles','/articles/new','/articles/analytics','/portfolio','/projects/new']){
    const r=await page.goto(origin+path);
    assert.equal(r.status(),200,path);
    assert.equal(await page.locator('h1').count(),1,path);
@@ -111,6 +114,57 @@ try{
  const visual=db.list().find(r=>r.slug==='writer-visual-test');
  assert.equal(db.find(visual.id).format,'html');assert.match(db.find(visual.id).body,/Visual editor text/);
  assert.equal(db.find(visual.id).seo_title,'Writer SEO title');
+ // Real browser upload, selection and cover preview. Keep the fixture private.
+ const upload=page.locator('[data-article-upload]');
+ const coverBytes=await sharp({create:{width:160,height:90,channels:3,background:'#557755'}}).png().toBuffer();
+ await upload.locator('input[type=file]').setInputFiles({name:'cover.png',mimeType:'image/png',buffer:coverBytes});
+ await upload.getByRole('button',{name:'بارگذاری رسانه'}).click();
+ await upload.getByText('تصویر ذخیره شد.',{exact:true}).waitFor();
+ const coverButton=page.locator('[data-asset-cover]').first(),coverPath=await coverButton.getAttribute('data-asset-cover');
+ await coverButton.click();
+ assert.equal(await page.locator('[data-writer-tab=publish]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('[data-cover-preview=cover]').getAttribute('src'),coverPath);
+ await page.locator('input[name=cover_alt]').fill('Fixture cover');
+ await page.locator('[data-asset-slot=cover_mobile]').first().click();
+ assert.equal(await page.locator('[data-cover-preview=cover_mobile]').getAttribute('src'),coverPath);
+ await page.locator('[data-clear-cover=cover_mobile]').click();
+ assert.equal(await page.locator('input[name=cover_mobile]').inputValue(),'');
+ assert.equal(await page.locator('[data-cover-preview=cover_mobile]').isVisible(),false);
+ await page.locator('[data-asset-slot=cover_social]').first().click();
+ await page.locator('input[name=cover_social_alt]').fill('Fixture social');
+ const tmp=mkdtempSync(join(tmpdir(),'writer-browser-video-'));
+ try{
+  const path=join(tmp,'test.mp4');
+  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','color=c=black:s=64x64:d=0.5','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart',path],{timeout:15000});
+  await upload.locator('input[type=file]').setInputFiles({name:'test.mp4',mimeType:'video/mp4',buffer:readFileSync(path)});
+  await upload.getByRole('button',{name:'بارگذاری رسانه'}).click();
+  await upload.getByText('ویدیو ذخیره شد.',{exact:true}).waitFor();
+ }finally{rmSync(tmp,{recursive:true,force:true})}
+ await page.locator('[data-asset-slot=cover_video]').first().click();
+ const videoPath=await page.locator('input[name=cover_video]').inputValue();
+ assert.match(videoPath,/\.mp4$/);
+ assert.equal(await page.locator('[data-cover-preview=cover_video]').getAttribute('poster'),coverPath);
+ await page.locator('input[name=cover_video_label]').fill('Fixture video');
+ await page.screenshot({path:'studio-test-results/writer-covers-mobile.png',fullPage:true});
+ const mediaSave=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/articles/'+visual.id));
+ await page.getByRole('button',{name:'ذخیره پیش‌نویس',exact:true}).click();
+ assert.equal((await mediaSave).status(),303);
+ await page.getByText('تغییرات ذخیره شد.',{exact:true}).waitFor();
+ assert.equal(db.find(visual.id).cover_video,videoPath);
+ assert.equal(db.find(visual.id).status,'draft');
+ // Two independent pages start on the same saved revision. The later private
+ // write must be rejected, with its input still present in the stale page.
+ const stale=await context.newPage();
+ await stale.goto(origin+'/articles/'+visual.id);
+ await page.locator('input[name=title]').fill('First browser tab');
+ await page.getByText('نسخه خصوصی به‌صورت خودکار ذخیره شد.',{exact:true}).waitFor();
+ const staleWrite=stale.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/autosave'));
+ await stale.locator('input[name=title]').fill('Stale browser tab');
+ assert.equal((await staleWrite).status(),409);
+ await stale.getByText(/تغییر هم‌زمان شناسایی شد/).waitFor();
+ assert.equal(await stale.locator('input[name=title]').inputValue(),'Stale browser tab');
+ assert.equal(db.workspace(visual.id).data.title,'First browser tab');
+ await stale.close();
  await page.goto(origin+'/profile');
  const portrait=page.locator('form[data-slot=light]');
  await portrait.waitFor();
@@ -145,7 +199,7 @@ try{
  await page.screenshot({path:'studio-test-results/certificate-mobile.png',fullPage:true});
  for(const mode of ['dark','light']){
   if(await page.locator('html').getAttribute('data-theme')!==mode)await page.locator('[data-theme-toggle]').click();
-  for(const path of ['/','/articles/new','/projects','/profile','/certificates','/certificates/new','/portfolio','/projects/new']){
+  for(const path of ['/','/articles/new','/projects','/profile','/certificates','/certificates/new','/portfolio','/projects/new','/articles/analytics']){
    await page.goto(origin+path);
    const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
    assert.deepEqual(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],mode+' '+path);
@@ -186,7 +240,7 @@ try{
  assert.equal(await journal.locator('html').getAttribute('dir'),'ltr');
  await journal.goto(origin+'/?ui=en');
  await journal.screenshot({path:'studio-test-results/blog-home-dark.png',fullPage:true});
- for(const path of ['/?ui=en','/fa/learning-german-as-a-developer-a-systems-approach/']){
+ for(const path of ['/?ui=en','/saved/?ui=en','/fa/learning-german-as-a-developer-a-systems-approach/']){
   await journal.goto(origin+path);
   for(const mode of ['dark','light']){
    if(await journal.locator('html').getAttribute('data-theme')!==mode)await journal.locator('[data-theme-toggle]').click();
