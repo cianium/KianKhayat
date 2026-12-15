@@ -4,7 +4,7 @@ const slug='why-discipline-is-the-ultimate-ai-advantage';
 test.beforeEach(async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.route('https://fonts.googleapis.com/**',route=>route.abort());
-  await page.route('https://blog.kiankhayat.me/public/articles.json',route=>route.fulfill({json:{version:1,articles:[]}}));
+  await page.route('https://blog.kiankhayat.me/public/articles.json',route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{version:1,articles:[]}}));
 });
 async function ready(page:any,url:string) {await page.goto(url);await expect(page.locator('#page-loader')).toHaveCount(0)}
 test('article links navigate, reader stays available and language keeps the article URL',async({page})=>{
@@ -79,7 +79,7 @@ test('unified article index shows live published covers and filters without losi
   test.setTimeout(90000);
   await page.unroute('https://blog.kiankhayat.me/public/articles.json');
   const cover='/article-media/7/'+'a'.repeat(64)+'.webp';
-  await page.route('https://blog.kiankhayat.me/public/articles.json',route=>route.fulfill({json:{version:1,articles:[
+  await page.route('https://blog.kiankhayat.me/public/articles.json',route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{version:1,articles:[
     {language:'de',slug:'journal-test',title:'Technischer Artikel',summary:'Beispieltext',category:'Technik',cover,cover_alt:'Titelbild',featured:true},
     {language:'fa',slug:'journal-fa',title:'مقاله آزمایشی',summary:'متن نمونه',category:'فناوری'}
   ]}}));

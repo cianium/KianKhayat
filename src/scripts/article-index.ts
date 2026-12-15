@@ -66,7 +66,9 @@ export function initArticleIndex(){
    if(data?.version!==1||!Array.isArray(data.articles)||!data.articles.every(validPost))return;
    const rows:PublicPost[]=data.articles;
    const sorted=[...rows].sort((a,b)=>Number(b.featured===true)-Number(a.featured===true));
-   grid.replaceChildren(...sorted.map(a=>card(a,locale,root.dataset.readLabel||'Read article',root.dataset.featuredLabel||'Featured')));
+   const fragment=document.createDocumentFragment();
+   for(const a of sorted)fragment.append(card(a,locale,root.dataset.readLabel||'Read article',root.dataset.featuredLabel||'Featured'));
+   grid.replaceChildren(fragment);
    refresh();
   }catch{/* Keep the approved snapshot and local archive available. */}
  })();
