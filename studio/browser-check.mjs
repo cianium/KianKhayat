@@ -224,7 +224,14 @@ try{
  assert.equal(await journal.locator('.site-footer .footer-links a').count(),6);
  assert.equal(await journal.locator('.nav-links .nav-link[aria-current=page]').getAttribute('data-nav'),'articles');
  await journal.locator('#ham-btn').click();assert.equal(await journal.locator('#ham-btn').getAttribute('aria-expanded'),'true');
- await journal.mouse.click(5,90);assert.equal(await journal.locator('#ham-btn').getAttribute('aria-expanded'),'false');
+ const outside=await journal.locator('.nav').boundingBox();
+ assert.ok(outside);assert.ok(await journal.evaluate(({x,y})=>{const target=document.elementFromPoint(x,y);return target&&!target.closest('#mobile-menu,#ham-btn,a,button,label,input')},{x:outside.x+2,y:outside.y+2}));
+ await journal.mouse.click(outside.x+2,outside.y+2);
+ await journal.waitForFunction(()=>document.getElementById('ham-btn').getAttribute('aria-expanded')==='false');
+ await journal.locator('#ham-btn').click();
+ await journal.evaluate(()=>window.scrollTo({top:300,behavior:'instant'}));
+ await journal.waitForFunction(()=>document.getElementById('ham-btn').getAttribute('aria-expanded')==='false');
+ await journal.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  await journal.locator('select[name=lang]').selectOption('fa');
  await journal.getByRole('button',{name:'اعمال فیلتر'}).click();
  await journal.waitForURL(/lang=fa/);

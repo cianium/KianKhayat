@@ -22,3 +22,9 @@ body[data-page=articles]{display:flex;flex-direction:column;min-height:100vh;pad
 .skip:focus{z-index:120}
 @media(max-width:900px){.journal-toc{position:static;max-height:none}}
 @media(max-width:680px){body[data-page=articles]{padding-block-start:74px}.journal-utilities{padding-inline:16px}}
+
+/* Match the shared theme control and preserve the reader's original language. */
+.journal-shared-chrome .theme-switch input{width:100%;height:100%;z-index:1;cursor:pointer}
+.journal-shared-chrome[lang=fa]{--font-tight:'Inter Tight','Vazirmatn',sans-serif;--font-body:'Inter','Vazirmatn',sans-serif;font-family:var(--font-body)}
+.journal-detail article[lang=fa]{font-family:'Inter','Vazirmatn',sans-serif}
+.journal-detail article[dir=rtl] h1{letter-spacing:0;line-height:1.45}
