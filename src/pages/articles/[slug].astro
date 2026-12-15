@@ -14,7 +14,7 @@ const article=localizeArticle(source,siteLanguage);
 const outline=articleOutline(article.body);
 const others=(await getCollection('articles',({data})=>!data.draft&&data.slug!==source.slug)).sort((a,b)=>a.data.order-b.data.order);
 ---
-<Layout page="articles" title={article.seoTitle||article.title} description={article.seoDescription||article.summary} image={source.cover}
+<Layout page="articles" title={article.seoTitle||article.title+' | Kian Khayat'} description={article.seoDescription||article.summary} image={source.cover}
   article={{headline:article.title,publishedAt:source.publishedAt,categories:article.categories,language:article.language,updatedAt:article.updatedAt}}>
   <main id="page-article" class="page active">
     <article class="container article-detail" data-no-translate lang={article.language} dir={articleDirection(article)}>

@@ -18,7 +18,7 @@ const project={...source,...translation};
 const title=displayName(project.title,siteLanguage);
 const seoName=translation?.seoTitle??(siteLanguage==='en'?source.seoTitle:undefined)??project.title;
 const metaTitle=`${seoName} | ${seo.name}`;
-const metaDescription=(translation?translation.seoDescription:source.seoDescription)??(siteLanguage==='fa'?`معرفی، فناوری‌ها، مستندات و پیوندهای پروژهٔ ${seoName} از کیان خیاط.`:project.summary);
+const metaDescription=(translation?translation.seoDescription:source.seoDescription)??(siteLanguage==='fa'?`معرفی، فناوری‌ها، مستندات و پیوندهای پروژهٔ ${seoName} از کیان خیاط.`:(translation?.shortSummary||source.shortSummary||project.summary));
 const frameworks=projectFrameworks(source);
 const lead=(translation?translation.shortSummary:source.shortSummary)||project.summary.split(/\n\s*\n/)[0];
 const documentation=translation?.documentation ?? source.documentation;

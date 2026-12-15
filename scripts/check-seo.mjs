@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {parseHTML, DOMParser} from 'linkedom';
+import sharp from 'sharp';
 
 const sites={en:'https://kiankhayat.me',de:'https://de.kiankhayat.me',fa:'https://fa.kiankhayat.me'};
 const projects=fs.readdirSync('src/content/projects').filter(f=>f.endsWith('.json')).map(f=>JSON.parse(fs.readFileSync(`src/content/projects/${f}`,'utf8'))).sort((a,b)=>a.order-b.order);
@@ -42,7 +43,17 @@ for(const [lang,origin] of Object.entries(sites)) {
     if(lang==='fa'&&!article&&!path.startsWith('/certificates/')||lang==='fa'&&path==='/certificates/')for(const el of document.querySelectorAll('title,meta[name="description"],meta[property="og:title"],meta[property="og:description"],meta[property="og:site_name"],meta[name="twitter:title"],meta[name="twitter:description"]'))assert(!/[a-z]/i.test(el.content||el.textContent),'Persian metadata contains Latin text');
     const graph=JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
     assert.equal(graph.find(node=>node['@type']==='WebSite').inLanguage,lang);
-    const page=graph.find(node=>['WebPage','ContactPage'].includes(node['@type']));
+    const page=graph.find(node=>['WebPage','ContactPage','ProfilePage'].includes(node['@type']));
+    if(path==='/')assert.equal(page.mainEntity['@id'],'https://kiankhayat.me/#person');
+    const image=document.querySelector('meta[property="og:image"]').content;
+    assert.match(image,/^https:\/\/(?:[a-z]+\.)?kiankhayat\.me\/social\/[a-z0-9-]+\.png$/);
+    assert.equal(document.querySelector('meta[name="twitter:image"]').content,image);
+    assert.equal(document.querySelector('meta[property="og:image:width"]').content,'1200');
+    assert.equal(document.querySelector('meta[property="og:image:height"]').content,'630');
+    const asset=new URL(image).pathname.slice(1);
+    const info=await sharp(`dist/${lang}/${asset}`).metadata();assert.equal(info.width,1200);assert.equal(info.height,630);assert.equal(info.format,'png');
+    assert(document.querySelector('link[rel="icon"][sizes="96x96"]'));
+    assert(document.querySelector('.nav-logo img[src="/favicon.svg"]'));
     assert.equal(page.url,canonical);assert.equal(page.inLanguage,article?.language||lang);
     if(lang!=='en') {
       const original=textNodes(doc('en',path).body), translated=textNodes(document.body);
@@ -75,6 +86,8 @@ for(const [lang,origin] of Object.entries(sites)) {
   assert(read(lang,'robots.txt').includes(`Sitemap: ${origin}/sitemap.xml`));
   assert.equal(read(lang,'CNAME').trim(),new URL(origin).hostname);
   const manifest=JSON.parse(read(lang,'site.webmanifest'));assert.equal(manifest.lang,lang);
+  assert(manifest.icons.some(i=>i.purpose==='maskable'&&i.sizes==='512x512'));
+  for(const [file,size] of [['favicon-48x48.png',48],['favicon-96x96.png',96],['apple-touch-icon.png',180],['icon-192.png',192],['icon-512.png',512],['icon-maskable-512.png',512]]){const info=await sharp(`dist/${lang}/${file}`).metadata();assert.equal(info.width,size,file);assert.equal(info.height,size,file);}
   const error=parseHTML(read(lang,'404.html')).document;
   assert(error.querySelector('meta[name="robots"]').content.includes('noindex'));
   assert.equal(error.querySelectorAll('link[hreflang],link[rel="canonical"]').length,0);

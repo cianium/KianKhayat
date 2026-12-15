@@ -18,6 +18,11 @@ import {profileInput,revision,preparePortrait,prepareResume,readUpload} from './
 const SESSION='__Host-studio-session', OAUTH='__Host-studio-oauth';
 const callback=MANAGE+'/auth/callback';
 const css=readFileSync(new URL('./studio.css',import.meta.url));
+const brandFiles=new Map(['/favicon.svg','/favicon-96x96.png','/favicon.ico','/apple-touch-icon.png'].map(path=>{
+ const file=path.slice(1);let bytes;
+ try{bytes=readFileSync(new URL('./brand/'+file,import.meta.url))}catch{bytes=readFileSync(new URL('../public/'+file,import.meta.url))}
+ return [path,{bytes,type:file.endsWith('.svg')?'image/svg+xml':file.endsWith('.ico')?'image/x-icon':'image/png'}];
+}));
 const blogCSS=readFileSync(new URL('./blog.css',import.meta.url));
 const blogScript=readFileSync(new URL('./blog-ui.js',import.meta.url));
 const writerScript=readFileSync(new URL('./writer-ui.js',import.meta.url));
@@ -61,6 +66,7 @@ export function createStudio(config,store){
    if(!req.url?.startsWith('/')||req.url.startsWith('//'))return plain(res,400,'Invalid URL');
    const url=new URL(req.url,admin?MANAGE:BLOG), path=url.pathname;
    const get=req.method==='GET',post=req.method==='POST';
+   if((get||req.method==='HEAD')&&brandFiles.has(path)){const file=brandFiles.get(path);return send(res,200,file.bytes,file.type)}
    if(!admin&&get&&path==='/blog.css')return send(res,200,blogCSS,'text/css; charset=utf-8');
    if(!admin&&get&&path==='/blog-ui.js')return send(res,200,blogScript,'text/javascript; charset=utf-8');
    if(admin&&get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');

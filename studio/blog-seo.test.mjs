@@ -83,3 +83,10 @@ test('public SEO HTTP surfaces exclude drafts and management data',async()=>{
   assert.equal((await get('/en/example/')).status,404);
  }finally{await new Promise(r=>server.close(r));db.close()}
 });
+
+test('unillustrated journal article receives a large branded fallback share image',()=>{
+ const html=socialMetadata({title:'Example article',description:'Summary',canonical:'https://blog.kiankhayat.me/de/example/',language:'de',article:{id:1,title:'Example article',language:'de'}});
+ assert.match(html,/https:\/\/de\.kiankhayat\.me\/social\/articles\.png/);
+ assert.match(html,/property="og:image:width" content="1200"/);
+ assert.match(html,/name="twitter:card" content="summary_large_image"/);
+});
