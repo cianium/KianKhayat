@@ -78,3 +78,11 @@ test('blog host lists only published articles, translations and assets',async()=
   assert.equal((await get('/blog.css')).status,200);assert.equal((await get('/blog-ui.js')).status,200);
  }finally{await new Promise(r=>server.close(r));db.close()}
 });
+
+test('journal footer links to the matching public privacy notice',()=>{
+ const rows=[];
+ for(const [ui,host] of [['en','kiankhayat.me'],['de','de.kiankhayat.me'],['fa','fa.kiankhayat.me']]){
+  const html=blogHome(rows,new URLSearchParams({ui}));
+  assert.ok(html.includes('href="https://'+host+'/privacy/"'));
+ }
+});
