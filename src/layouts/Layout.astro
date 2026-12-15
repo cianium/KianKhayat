@@ -37,7 +37,7 @@ const {page,title,description,image,article} = Astro.props;
     <slot />
     <Footer />
     <Modals />
-    <script is:inline src="/ga4-public.js" defer></script>
+    {page !== "404" && page !== "admin" && <script is:inline src="/ga4-public.js" defer></script>}
     <script>
       import '../scripts/loader.js';
       import '../scripts/app.ts';

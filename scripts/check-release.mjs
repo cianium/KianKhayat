@@ -25,7 +25,10 @@ for(const lang of locales) {
     const scripts=policy.split(';').find(d=>d.trim().startsWith('script-src '));
     assert(!scripts.includes('unsafe-inline')&&!scripts.includes('unsafe-eval'));
     for(const script of document.querySelectorAll('script')) {
-      if(script.hasAttribute('src'))assert(script.getAttribute('src').startsWith('/_astro/'));
+      if(script.hasAttribute('src')) {
+        const src=script.getAttribute('src');
+        assert(src.startsWith('/_astro/')||(src==='/ga4-public.js'&&document.body.hasAttribute('data-ga4-public')),`${file}: unexpected external script ${src}`);
+      }
       else if(!['application/json','application/ld+json'].includes(script.getAttribute('type')))assert(policy.includes(createHash('sha256').update(script.textContent).digest('base64')),`${file}: script hash mismatch`);
     }
     for(const el of document.querySelectorAll('*'))for(const attr of el.attributes)assert(!/^on/i.test(attr.name),`${file}: inline event handler`);

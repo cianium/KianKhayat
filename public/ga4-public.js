@@ -12,7 +12,7 @@
   const disableKey = 'ga-disable-' + id;
   const locale = document.documentElement.lang.split('-')[0];
   const text = {
-    en: ['Optional Google Analytics: allow anonymous-style usage statistics? Google receives technical connection data and a pseudonymous cookie identifier. No advertising or contact form data.', 'Allow analytics', 'Decline', 'Analytics preferences', 'Privacy policy'],
+    en: ['Optional Google Analytics: allow usage statistics? Google receives technical connection data and a pseudonymous cookie identifier. No advertising or contact form data.', 'Allow analytics', 'Decline', 'Analytics preferences', 'Privacy policy'],
     de: ['Optionale Google Analytics: Nutzungsstatistik erlauben? Google erhält technische Verbindungsdaten und eine pseudonyme Cookie-Kennung. Keine Werbung oder Kontaktformulardaten.', 'Analyse erlauben', 'Ablehnen', 'Analyse-Einstellungen', 'Datenschutz'],
     fa: ['آمار اختیاری گوگل: اجازه ثبت آمار بازدید را می‌دهید؟ گوگل اطلاعات فنی اتصال و شناسه مستعار کوکی را دریافت می‌کند. بدون تبلیغات یا اطلاعات فرم تماس.', 'اجازه می‌دهم', 'رد کردن', 'تنظیمات آمار', 'حریم خصوصی']
   }[locale] || ['Optional Google Analytics','Allow','Decline','Analytics preferences','Privacy policy'];
