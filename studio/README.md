@@ -74,3 +74,7 @@ See [the VPS release runbook](deploy/README.md). Use read-only preflight first. 
 ## V10.13 release audit corrections
 
 Project edits preserve existing localized metadata and equivalent URL labels. New links use HTTPS consistently with the exporter. Owner email is not emitted in the public OAuth initiation URL. Form transport cap accommodates three-language project documentation, with bounded 413/415 errors. Backups scrub deleted authentication records and vacuum the private copy. Release files are checksum-verified on staging and switching. See docs/v10.13-audit.md for limitations.
+
+## V10.14 Writer Studio
+
+Shayran-inspired writing workspace: status counters, categorized search, writing/SEO/publishing tabs, optional rich HTML editor, source editing, focus mode, estimated reading time and SEO preview. Conversion is authenticated and sanitized by the server; Markdown conversion is explicit and not lossless. Published content can be saved privately without unpublishing. Existing owner-only Google access and SQLite remain. See docs/v10.14-writer-studio.md. No Shayran production data or business modules are imported.

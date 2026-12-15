@@ -106,21 +106,25 @@
   const format=articleForm.elements.format,body=articleForm.elements.body,toolbar=articleForm.querySelector('[data-format-toolbar]'),status=articleForm.querySelector('[data-autosave-status]');
   const sync=()=>{toolbar.hidden=format.value==='plain'};
   format.addEventListener('change',sync);sync();
-  let timer,dirty=false,saving=false,submitting=false;
+  let timer,dirty=false,saving=false,submitting=false,uploadingArticle=false;
+  const writer=window.KianWriter?.(articleForm);
+  window.addEventListener('beforeunload',event=>{if((dirty||saving||uploadingArticle)&&!submitting){event.preventDefault();event.returnValue=''}});
   const queue=()=>{dirty=true;clearTimeout(timer);if(articleForm.elements.article_id&&!submitting)timer=setTimeout(autosave,1600)};
   const autosave=async()=>{
-   if(!dirty||saving||submitting||!articleForm.checkValidity())return;
+   if(!dirty||saving||submitting||uploadingArticle||writer?.busy()||!articleForm.checkValidity())return;
    saving=true;dirty=false;status.hidden=false;status.textContent='در حال ذخیره خودکار خصوصی…';
    try{const data=new URLSearchParams(new FormData(articleForm));data.set('status','draft');
     const r=await fetch('/articles/'+articleForm.elements.article_id.value+'/autosave',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:data});
     if(!r.ok)throw Error(r.status===409?'نسخه تغییر کرده؛ صفحه را تازه‌سازی کن.':'ذخیره خودکار انجام نشد.');
     status.textContent='نسخه خصوصی به‌صورت خودکار ذخیره شد.';
-   }catch(error){status.textContent=error.message}
-   finally{saving=false;if(dirty&&!submitting)timer=setTimeout(autosave,1600)}
+   }catch(error){dirty=true;status.textContent=error.message;return}
+   finally{saving=false}
+   if(dirty&&!submitting)timer=setTimeout(autosave,1600);
   };
   articleForm.addEventListener('input',queue);
   articleForm.addEventListener('submit',e=>{if(e.submitter?.formTarget==='_blank')return;submitting=true;clearTimeout(timer)});
   const insert=(kind,src)=>{
+   if(writer?.active()){writer.insert(kind,src);return}
    if(format.value==='plain'){format.value='markdown';sync()}
    const start=body.selectionStart,end=body.selectionEnd,selected=body.value.slice(start,end),t=selected||'متن';
    const html=format.value==='html',fence=String.fromCharCode(96).repeat(3),safe=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -141,7 +145,7 @@
    upload.addEventListener('submit',async e=>{
     e.preventDefault();const file=upload.elements.file.files[0],button=upload.querySelector('button'),msg=upload.querySelector('[data-upload-status]');
     if(!file||button.disabled)return;if(file.size>10*1024*1024){msg.textContent='حجم تصویر بیش از حد مجاز است.';return}
-    button.disabled=true;msg.textContent='در حال بارگذاری…';
+    button.disabled=true;uploadingArticle=true;msg.textContent='در حال بارگذاری…';
     try{const r=await fetch('/articles/'+upload.dataset.id+'/assets',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Studio-CSRF':upload.dataset.csrf,'X-Studio-Revision':upload.dataset.revision},body:file});if(!r.ok)throw Error('بارگذاری ناموفق بود.');
      const {path}=await r.json();if(!/^\/article-media\/[0-9]+\/[a-f0-9]{64}\.webp$/.test(path))throw Error('Invalid response');
      if(![...assets.querySelectorAll('[data-asset-insert]')].some(b=>b.dataset.assetInsert===path)){
@@ -149,7 +153,7 @@
       for(const [key,label] of [['assetInsert','درج در متن'],['assetCover','انتخاب کاور']]){const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset[key]=path;b.textContent=label;item.append(b)}assets.append(item);
      }
      upload.elements.file.value='';msg.textContent='تصویر ذخیره شد.';
-    }catch(error){msg.textContent=error.message}finally{button.disabled=false}
+    }catch(error){msg.textContent=error.message}finally{button.disabled=false;uploadingArticle=false;if(dirty&&!submitting)timer=setTimeout(autosave,1600)}
    });
   }
  }

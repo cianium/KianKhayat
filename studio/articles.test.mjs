@@ -76,3 +76,21 @@ test('article HTTP preview and autosave require owner and CSRF; public assets on
   f.set('csrf','wrong');assert.equal((await post('/articles/'+id+'/autosave',f)).status,403);
  }finally{await new Promise(r=>server.close(r));db.close()}
 });
+
+test('writer conversion is private and sanitized, explicit workspace save does not unpublish',async()=>{
+ const db=openStore(':memory:');db.pin('owner');const session=db.login('owner'),csrf=db.session(session).csrf;
+ const id=db.save({...editorialInput(form()),status:'published'});
+ const server=createStudio({owner:'owner@gmail.com',subject:''},db);await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const post=(path,fields,{host='manage.kiankhayat.me',authenticated=true}={})=>new Promise((resolve,reject)=>{
+  const req=http.request({hostname:'127.0.0.1',port:server.address().port,path,method:'POST',headers:{Host:host,Origin:'https://manage.kiankhayat.me','Content-Type':'application/x-www-form-urlencoded',...(authenticated?{Cookie:'__Host-studio-session='+session}:{})}},res=>{let body='';res.on('data',c=>body+=c);res.on('end',()=>resolve({status:res.statusCode,body,headers:res.headers}))});req.on('error',reject);req.end(new URLSearchParams(fields).toString())
+ });
+ try{
+  const unsafe={csrf,format:'html',body:'<script>evil()</script><p onclick="evil()">Text</p><img src="https://evil.example/x">',article_id:String(id)};
+  assert.equal((await post('/articles/render',unsafe,{authenticated:false})).status,401);
+  assert.equal((await post('/articles/render',{...unsafe,csrf:'wrong'})).status,403);
+  const converted=await post('/articles/render',unsafe);assert.equal(converted.status,200);assert.equal(JSON.parse(converted.body).html,'<p>Text</p>');
+  const data=form();data.set('csrf',csrf);data.set('revision','1');data.set('title','Private updated title');
+  const workspace=await post('/articles/'+id+'/workspace',data);
+  assert.equal(workspace.status,303);assert.equal(db.find(id).status,'published');assert.equal(db.find(id).title,'Test article');assert.equal(db.workspace(id).data.title,'Private updated title');
+ }finally{await new Promise(r=>server.close(r));db.close()}
+});

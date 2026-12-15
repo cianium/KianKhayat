@@ -18,6 +18,7 @@ const callback=MANAGE+'/auth/callback';
 const css=readFileSync(new URL('./studio.css',import.meta.url));
 const blogCSS=readFileSync(new URL('./blog.css',import.meta.url));
 const blogScript=readFileSync(new URL('./blog-ui.js',import.meta.url));
+const writerScript=readFileSync(new URL('./writer-ui.js',import.meta.url));
 const uiScript=readFileSync(new URL('./studio-ui.js',import.meta.url));
 const headers=(res,admin)=>{
  res.setHeader('Strict-Transport-Security','max-age=31536000');
@@ -52,6 +53,7 @@ export function createStudio(config,store){
    if(!admin&&get&&path==='/blog.css')return send(res,200,blogCSS,'text/css; charset=utf-8');
    if(!admin&&get&&path==='/blog-ui.js')return send(res,200,blogScript,'text/javascript; charset=utf-8');
    if(get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');
+   if(admin&&get&&path==='/writer-ui.js')return send(res,200,writerScript,'text/javascript; charset=utf-8');
    if(admin&&get&&path==='/studio-ui.js')return send(res,200,uiScript,'text/javascript; charset=utf-8');
    if(get&&path==='/robots.txt')return plain(res,200,admin?'User-agent: *\nDisallow: /\n':robots);
    if(get&&path==='/healthz'){const ready=store.ready();return plain(res,ready?200:503,ready?'ok':'not ready')}
@@ -236,12 +238,20 @@ export function createStudio(config,store){
     if(req.headers.origin!==MANAGE)return plain(res,403,'Invalid origin');
     let form;try{form=await formBody(req)}catch(error){return plain(res,[413,415].includes(error.status)?error.status:400,'Invalid request')}
     if(!equal(form.get('csrf'),session.csrf))return plain(res,403,'Invalid CSRF token');
-    const workspaceMatch=path.match(/^\/articles\/([1-9][0-9]{0,11})\/(autosave|discard)$/);
+    if(path==='/articles/render'){
+     try{
+      const body=form.get('body')||'',format=form.get('format'),raw=form.get('article_id');
+      if(body.length>60000||!['plain','markdown','html'].includes(format)||raw&&(!/^[1-9][0-9]{0,11}$/.test(raw)||!store.find(Number(raw))))return plain(res,400,'Invalid content');
+      return send(res,200,JSON.stringify({html:articleHTML({body,format,id:raw?Number(raw):undefined})}),'application/json; charset=utf-8');
+     }catch{return plain(res,400,'Invalid content')}
+    }
+    const workspaceMatch=path.match(/^\/articles\/([1-9][0-9]{0,11})\/(autosave|discard|workspace)$/);
     if(workspaceMatch){
      try{
       const id=Number(workspaceMatch[1]),expected=revision(form.get('revision'));
       if(workspaceMatch[2]==='discard'){store.discardWorkspace(id,expected);return redirect(res,'/articles/'+id)}
       store.saveWorkspace(id,editorialInput(form,{preview:true}),expected);
+      if(workspaceMatch[2]==='workspace')return redirect(res,'/articles/'+id+'?recover=1');
       return send(res,200,JSON.stringify({saved:true}),'application/json; charset=utf-8');
      }catch(error){return plain(res,error.message==='Revision conflict'?409:400,'Autosave rejected')}
     }

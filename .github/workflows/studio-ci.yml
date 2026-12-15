@@ -36,7 +36,7 @@ jobs:
           bash -n studio/deploy/portfolio-switch.sh
           node --test studio/deploy/*.test.mjs
       - run: npm ci
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=moderate
       - run: node --test studio/*.test.mjs
       - run: cp studio/.env.example studio/.env && docker compose -f studio/compose.yaml config --quiet
       - run: docker build -t studio-ci -f studio/Dockerfile .

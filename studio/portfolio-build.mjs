@@ -24,6 +24,9 @@ try{
  run('npm',['ci']);run('npm',['run','check:projects']);run('npm',['run','build']);run('npm',['run','check:articles']);run('npm',['run','check:seo']);
  mkdirSync(dirname(output),{recursive:true});staging=mkdtempSync(join(dirname(output),'.kian-release-'));
  cpSync(join(source,'dist'),join(staging,'sites'),{recursive:true});
+ // Astro copies repository-only markers from public/. They are unnecessary on Nginx.
+ const removeMarkers=dir=>{for(const name of readdirSync(dir)){const path=join(dir,name);if(['.nojekyll','.gitkeep'].includes(name)){if(!lstatSync(path).isFile())throw Error('Invalid marker');rmSync(path)}else if(lstatSync(path).isDirectory())removeMarkers(path)}};
+ removeMarkers(join(staging,'sites'));
  const redirects=legacyRedirects(JSON.parse(readFileSync(join(source,'src/data/studio-public.json'),'utf8')));
  writeFileSync(join(staging,'legacy-redirects.json'),JSON.stringify(redirects,null,2)+'\n');
  writeFileSync(join(staging,'legacy-redirects.conf'),nginxRedirects(redirects));
