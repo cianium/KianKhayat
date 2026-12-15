@@ -23,16 +23,16 @@ function common(template,locale,origin,page){
  s=s.replace(/<a class="nav-link"([^>]*data-nav="([^"]+)"[^>]*)>/g,(match,attrs,name)=>'<a class="nav-link'+(name===page?' active':'')+'"'+attrs+(name===page?' aria-current="page"':'')+'>');
  return s;
 }
-/** @param {{locale?:string,origin?:string,page?:string,languageHref?:(lang:'en'|'de'|'fa')=>string}} [options] */
-export function renderSiteHeader({locale='en',origin='',page='home',languageHref}={}){
+/** @param {{locale?:string,origin?:string,page?:string,includeHreflang?:boolean,languageHref?:(lang:'en'|'de'|'fa')=>string}} [options] */
+export function renderSiteHeader({locale='en',origin='',page='home',includeHreflang=true,languageHref}={}){
  if(!languages.includes(locale))locale='en';
  const language=languageHref||((lang)=>siteOrigins[lang]+'/');
  let s=common(headerTemplate,locale,origin,page);
- const items=languages.map(lang=>'<a href="'+escapeHTML(language(lang))+'" hreflang="'+lang+'" data-lang="'+lang+'" data-no-translate dir="'+(lang==='fa'?'rtl':'ltr')+'" lang="'+lang+'" role="menuitemradio" aria-checked="'+String(lang===locale)+'">'+names[lang]+'</a>').join('');
+ const items=languages.map(lang=>'<a href="'+escapeHTML(language(lang))+'"'+(includeHreflang?' hreflang="'+lang+'"':'')+' data-lang="'+lang+'" data-no-translate dir="'+(lang==='fa'?'rtl':'ltr')+'" lang="'+lang+'" role="menuitemradio" aria-checked="'+String(lang===locale)+'">'+names[lang]+'</a>').join('');
  return replace(s,'LANGMENU',items);
 }
-/** @param {{locale?:string,origin?:string,languageHref?:(lang:'en'|'de'|'fa')=>string,socials?:Record<string,string>,rssHref?:string}} [options] */
-export function renderSiteFooter({locale='en',origin='',languageHref,socials,rssHref}={}){
+/** @param {{locale?:string,origin?:string,includeHreflang?:boolean,languageHref?:(lang:'en'|'de'|'fa')=>string,socials?:Record<string,string>,rssHref?:string}} [options] */
+export function renderSiteFooter({locale='en',origin='',includeHreflang=true,languageHref,socials,rssHref}={}){
  if(!languages.includes(locale))locale='en';
  const language=languageHref||((lang)=>siteOrigins[lang]+'/');
  let s=common(footerTemplate,locale,origin,'');
@@ -42,7 +42,7 @@ export function renderSiteFooter({locale='en',origin='',languageHref,socials,rss
   const raw=links[key],url=safeSocial(raw);
   s=replace(s,'SOCIAL_'+(i+1),url?replace(template,'SOCIALURL',escapeHTML(raw)):'');
  });
- s=replace(s,'FOOTLANG',languages.map(lang=>'<a class="footer-link" href="'+escapeHTML(language(lang))+'" hreflang="'+lang+'" lang="'+lang+'"'+(lang===locale?' aria-current="true"':'')+'>'+names[lang]+'</a>').join(''));
+ s=replace(s,'FOOTLANG',languages.map(lang=>'<a class="footer-link" href="'+escapeHTML(language(lang))+'"'+(includeHreflang?' hreflang="'+lang+'"':'')+' lang="'+lang+'"'+(lang===locale?' aria-current="true"':'')+'>'+names[lang]+'</a>').join(''));
  if(rssHref)s=s.replace(/href="[^"]*\/rss\.xml"/,'href="'+escapeHTML(rssHref)+'"');
  return s;
 }

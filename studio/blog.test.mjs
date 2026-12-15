@@ -94,5 +94,7 @@ test('journal uses the shared portfolio chrome, original article routes and loca
   assert.match(html,/id="theme-checkbox"/);assert.match(html,/href="\/portfolio-chrome.css"/);
   for(const path of ['/','/work/','/certificates/','/articles/','/contact/','/privacy/'])assert.ok(html.includes('href="https://'+host+path+'"'));
   assert.ok(html.includes('href="/saved/?ui='+locale+'"'));
+  // Interface language choices are not evidence of translated article content.
+  assert.doesNotMatch(html,/<a[^>]*hreflang=/);
  }
 });
