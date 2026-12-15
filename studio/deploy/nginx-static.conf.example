@@ -1,0 +1,21 @@
+# Merge into each EXISTING HTTPS server block; do not blindly replace it.
+# root /srv/kian-studio/www/current/sites/en; # kiankhayat.me
+# root /srv/kian-studio/www/current/sites/de; # de.kiankhayat.me
+# root /srv/kian-studio/www/current/sites/fa; # fa.kiankhayat.me
+# Set exactly one root as above. Retain the current TLS configuration.
+index index.html;
+error_page 404 /404.html;
+add_header Strict-Transport-Security "max-age=31536000" always;
+add_header X-Content-Type-Options nosniff always;
+add_header X-Frame-Options SAMEORIGIN always;
+add_header Referrer-Policy strict-origin-when-cross-origin always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+# Astro has a script-hash CSP in the HTML. This header adds frame protection.
+add_header Content-Security-Policy "frame-ancestors 'self'" always;
+add_header Cache-Control "public, max-age=0, must-revalidate" always;
+location / { try_files $uri $uri/ =404; }
+location ~ /\. { deny all; }
+location = /_headers { return 404; }
+location = /CNAME { return 404; }
+# Optional later, only after checking every redirect target is HTTP 200:
+# include /etc/nginx/snippets/kian-legacy-redirects.conf;

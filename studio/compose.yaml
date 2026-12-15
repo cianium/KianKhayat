@@ -1,5 +1,6 @@
 services:
   studio:
+    image: ${STUDIO_IMAGE:-kian-studio:local}
     build:
       context: ..
       dockerfile: studio/Dockerfile
@@ -14,7 +15,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    env_file: .env
+    env_file: ${STUDIO_ENV_FILE:-.env}
     ports:
       - "127.0.0.1:8085:8080"
     volumes:
@@ -27,7 +28,7 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=64m
     healthcheck:
-      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/healthz',{headers:{host:'manage.kiankhayat.me'}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "/app/healthcheck.mjs"]
       interval: 30s
       timeout: 5s
       retries: 3

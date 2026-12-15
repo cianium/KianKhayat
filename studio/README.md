@@ -66,3 +66,7 @@ An approved portfolio snapshot maps old article URLs only if the matching import
 ## V10.11 hardening and backup
 
 See docs/v10.11-release-audit.md for release gates and residual risks. Studio has initial resource limits of 512 MiB and one CPU; actual VPS sizing still needs measurements. Production startup revokes sessions on OAuth identity configuration changes. Native SQLite backup is consistent with WAL writes and strips sessions/OAuth state from the copy; verify and restore into a new unused database before any offline cutover. No automatic backup retention, offsite encryption or live rollback is configured yet. Scheduled posts are checked every 15 seconds while the service runs.
+
+## V10.12 release candidate
+
+See [the VPS release runbook](deploy/README.md). Use read-only preflight first. Installation is gated on an exact green main commit and refuses existing state; this is not an automatic updater. Nginx templates must be reviewed against actual server configuration and certificates. Backup timer is optional and static pointer rollback does not restore app/database. No live release has been performed.

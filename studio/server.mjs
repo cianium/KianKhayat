@@ -54,7 +54,7 @@ export function createStudio(config,store){
    if(get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');
    if(admin&&get&&path==='/studio-ui.js')return send(res,200,uiScript,'text/javascript; charset=utf-8');
    if(get&&path==='/robots.txt')return plain(res,200,admin?'User-agent: *\nDisallow: /\n':robots);
-   if(get&&path==='/healthz')return plain(res,store.ready()?200:503,store.ready()?'ok':'not ready');
+   if(get&&path==='/healthz'){const ready=store.ready();return plain(res,ready?200:503,ready?'ok':'not ready')}
    const articleAsset=path.match(assetPattern);
    if(!admin){
     if(!get)return plain(res,405,'Method not allowed');
@@ -234,7 +234,7 @@ export function createStudio(config,store){
    }
    if(post){
     if(req.headers.origin!==MANAGE)return plain(res,403,'Invalid origin');
-    let form;try{form=await formBody(req)}catch{return plain(res,400,'Invalid request')}
+    let form;try{form=await formBody(req)}catch(error){return plain(res,[413,415].includes(error.status)?error.status:400,'Invalid request')}
     if(!equal(form.get('csrf'),session.csrf))return plain(res,403,'Invalid CSRF token');
     const workspaceMatch=path.match(/^\/articles\/([1-9][0-9]{0,11})\/(autosave|discard)$/);
     if(workspaceMatch){

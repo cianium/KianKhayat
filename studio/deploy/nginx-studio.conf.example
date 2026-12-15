@@ -1,0 +1,42 @@
+# Separate new subdomains only. Verify DNS and certificates first.
+# If Cloudflare is proxied, configure trusted real_ip ranges before per-IP limits.
+server {
+    listen 80;
+    server_name manage.kiankhayat.me blog.kiankhayat.me;
+    return 301 https://$host$request_uri;
+}
+server {
+    listen 443 ssl;
+    server_name manage.kiankhayat.me;
+    ssl_certificate /etc/letsencrypt/live/manage.kiankhayat.me/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/manage.kiankhayat.me/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 21m;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    location = /auth/google {
+        limit_req zone=kian_oauth burst=3 nodelay;
+        access_log off;
+        include /etc/nginx/snippets/kian-studio-proxy.conf;
+    }
+    location = /auth/callback {
+        limit_req zone=kian_oauth burst=3 nodelay;
+        access_log off;
+        include /etc/nginx/snippets/kian-studio-proxy.conf;
+    }
+    location / {
+        limit_req zone=kian_manage burst=30 nodelay;
+        include /etc/nginx/snippets/kian-studio-proxy.conf;
+    }
+}
+server {
+    listen 443 ssl;
+    server_name blog.kiankhayat.me;
+    ssl_certificate /etc/letsencrypt/live/blog.kiankhayat.me/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/blog.kiankhayat.me/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 1m;
+    location / {
+        limit_req zone=kian_blog burst=60 nodelay;
+        include /etc/nginx/snippets/kian-studio-proxy.conf;
+    }
+}

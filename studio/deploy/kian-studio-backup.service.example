@@ -1,0 +1,9 @@
+[Unit]
+Description=Kian Studio verified local database backup
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+# Replace with the exact installed, trusted checkout path.
+ExecStart=/bin/bash /srv/kian-studio/source/studio/deploy/vps.sh backup
+UMask=0077
