@@ -143,8 +143,8 @@ test('mobile menu dismisses outside, on scroll, Escape and navigation in all loc
   const open=async()=>{await button.click();await expect(menu).toBeVisible();await expect(button).toHaveAttribute('aria-expanded','true')};
   const closed=async()=>{await expect(menu).not.toBeVisible();await expect(button).toHaveAttribute('aria-expanded','false')};
   await open();await page.locator('.nav-logo').hover();await page.mouse.click(8,40);await closed();
-  await open();await page.evaluate(()=>window.scrollTo(0,300));await closed();
-  await page.evaluate(()=>window.scrollTo(0,0));await open();await page.keyboard.press('Escape');await closed();await expect(button).toBeFocused();
+  await open();await page.evaluate(()=>window.scrollTo({top:300,behavior:'instant'}));await closed();
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);await open();await page.keyboard.press('Escape');await closed();await expect(button).toBeFocused();
   await open();await menu.locator('a[href="/certificates/"]').click();await expect(page).toHaveURL(origin+'/certificates/');await closed();
   await expect(menu.locator('[data-nav="certificates"]')).toHaveAttribute('aria-current','page');
  }

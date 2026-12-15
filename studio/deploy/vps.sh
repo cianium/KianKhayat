@@ -36,12 +36,13 @@ check_env(){
  if grep -Eq '^[[:space:]]*(PORT|STUDIO_DB|NODE_OPTIONS|STUDIO_IMAGE|STUDIO_ENV_FILE)[[:space:]]*=' "$envfile"; then fail 'Reserved runtime settings must not be in studio.env'; fi
 }
 installed(){
+ local expected=${1:-$sha}
  check_env
- [[ -f $state && $(cat "$state") == "$sha" ]] || fail 'Use the exact installed checkout; updates require separate reviewed migration'
+ [[ -f $state && $(cat "$state") == "$expected" ]] || fail 'Use the exact installed checkout; updates require separate reviewed migration'
 }
 probe(){ compose exec -T studio node /app/healthcheck.mjs --full; }
 backup(){
- installed
+ installed "${1:-$sha}"
  local stamp container destination node_hash
  stamp=$(date -u +%Y%m%dT%H%M%SZ)-$$
  destination="$base/private/backups/$stamp"
@@ -90,6 +91,60 @@ case "${1:-preflight}" in
   [[ $ready == 1 ]] || fail 'Runtime probe failed; inspect own container; no DNS/Nginx changes made'
   printf '%s\n' "$sha" > "$state"
   printf 'STUDIO_LOOPBACK_READY; not publicly released. Import next.\n'
+ ;;
+ update)
+  [[ ${2:-} == --confirm-update ]] || fail 'Explicit --confirm-update required'
+  check_env; resources
+  exec 9>"$base/private/operation.lock"; flock -n 9 || fail 'Another Kian operation is running'
+  [[ -f $state && ! -L $state ]] || fail 'No installed state; use new-install procedure'
+  oldsha=$(cat "$state"); [[ $oldsha =~ ^[a-f0-9]{40}$ && $oldsha != "$sha" ]] || fail 'Invalid or already installed revision'
+  oldimage="kian-studio:$oldsha"
+  container=$(compose ps -q studio); [[ -n $container && $container != * need python3; need sha256sum
+  exec 9>"$base/private/operation.lock"; flock -n 9 || fail 'Another Kian operation is running'
+  backup
+  compose run --rm --no-deps --pull never -v "$repo:/legacy:ro" studio node /app/import-legacy.mjs /legacy
+  compose exec -T studio node /app/blog-migration.mjs
+  printf 'Private catalog and article drafts imported. Nothing automatically published.\n'
+ ;;
+ backup)
+  installed; need python3; need sha256sum
+  exec 9>"$base/private/operation.lock"; flock -n 9 || fail 'Another Kian operation is running'
+  backup
+ ;;
+ export)
+  installed; id=${2:-}; [[ $id =~ ^[1-9][0-9]{0,11}$ ]] || fail 'Specify approved release ID'
+  exec 9>"$base/private/operation.lock"; flock -n 9 || fail 'Another Kian operation is running'
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)-$$
+  path="/data/portfolio-$id-$stamp"; out="$base/private/bundles/$id-$stamp"
+  compose exec -T studio node /app/portfolio-export.mjs "$id" "$path"
+  install -d -m 700 "$out"
+  docker cp "$(compose ps -q studio):$path/." "$out/"
+  chmod -R go-rwx "$out"
+  printf 'Private bundle: %s\n' "$out"
+ ;;
+ status)
+  installed
+  compose ps; probe
+  container=$(compose ps -q studio); docker stats --no-stream "$container"
+ ;;
+ *) fail 'Use preflight | init-config | install --confirm-new-install | update --confirm-update | import | backup | export ID | status';;
+esac
+\n'* ]] || fail 'Exactly one existing running Kian Studio container required'
+  [[ $(docker inspect --format '{{.Config.Image}}' "$container") == "$oldimage" ]] || fail 'Running image does not match installed state; investigate before updating'
+  [[ $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || fail 'Existing Studio must be running for verified backup'
+  docker image inspect "$oldimage" >/dev/null || fail 'Prior image missing; preserve recovery option'
+  gate
+  docker build --label "org.opencontainers.image.revision=$sha" -t "$STUDIO_IMAGE" -f "$repo/studio/Dockerfile" "$repo"
+  compose config --quiet
+  docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges --memory 128m --env-file "$envfile" "$STUDIO_IMAGE" node --input-type=module -e "import {configuration} from '/app/config.mjs'; configuration();"
+  backup "$oldsha"
+  # Backup has been verified; do not touch any other Compose project or Nginx/DNS.
+  compose up -d --no-deps --no-build --pull never studio
+  ready=0
+  for i in $(seq 1 30); do if probe; then ready=1; break; fi; sleep 2; done
+  [[ $ready == 1 ]] || fail "New runtime probe failed; prior image $oldimage and verified backup retained. Do not retry or restore automatically: review schema and recovery first."
+  tmpstate=$(mktemp "$base/private/installed-sha.XXXXXX"); printf '%s\n' "$sha" > "$tmpstate"; mv -f "$tmpstate" "$state"
+  printf 'STUDIO_UPDATE_LOOPBACK_READY; verify public HTTPS, article assets, OAuth and backup persistence separately.\n'
  ;;
  import)
   installed; need python3; need sha256sum
