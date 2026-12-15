@@ -45,14 +45,19 @@ export function initArticles(db){
   for(const path of referencedAssets(a)){const m=path.match(assetPattern);if(!asset(a.id,m[2]))throw Error('Missing media')}
  };
  const workspace=id=>{const row=db.prepare('SELECT * FROM article_workspaces WHERE article_id=?').get(id);return row&&{...row,data:JSON.parse(row.payload)}};
- const publishDue=(now=new Date().toISOString())=>transact(()=>{
+ const due=db.prepare("SELECT 1 FROM articles WHERE status='draft' AND scheduled_at IS NOT NULL AND scheduled_at<=? LIMIT 1");
+ db.exec("CREATE INDEX IF NOT EXISTS article_due_index ON articles(scheduled_at) WHERE status='draft' AND scheduled_at IS NOT NULL");
+ const publishDue=(now=new Date().toISOString())=>{
+  if(!due.get(now))return 0;
+  return transact(()=>{
   const rows=db.prepare("SELECT * FROM articles WHERE status='draft' AND scheduled_at IS NOT NULL AND scheduled_at<=?").all(now);
   for(const row of rows){
    db.prepare("UPDATE articles SET status='published',published_at=COALESCE(published_at,scheduled_at),scheduled_at=NULL,revision=revision+1,updated_at=? WHERE id=?").run(now,row.id);
    snapshot(find(row.id),'scheduler');
   }
   return rows.length;
- });
+  });
+ };
  const save=(a,id,expected,actor='system')=>transact(()=>{
   const old=id?find(id):null;if(id&&!old)throw Error('Article not found');
   if(id&&expected!==undefined&&old.revision!==expected)throw Error('Revision conflict');

@@ -19,9 +19,9 @@ export function profileInput(form,original){
   }
  }
  out.socials={...original.socials};
- for(const key of Object.keys(original.socials||{})){
+ for(const key of new Set([...Object.keys(original.socials||{}),'GitHub profile','Instagram profile','WhatsApp contact','X profile','LinkedIn profile'])){
   const value=(form.get('social_'+key)||'').trim();
-  if(!value){delete out.socials[key];continue}
+  if(!value){out.socials[key]='';continue}
   const url=new URL(value);
   if(value.length>1000||url.protocol!=='https:'||url.username||url.password)throw Error('Invalid social URL');
   out.socials[key]=value;

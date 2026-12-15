@@ -18,8 +18,10 @@ export function ownerAllowed(user,config,pinned){
  return user?.email_verified===true&&typeof user.sub==='string'&&!!user.sub&&typeof user.email==='string'&&user.email.toLowerCase()===config.owner&&(!config.subject||user.sub===config.subject)&&(!pinned||user.sub===pinned);
 }
 export async function formBody(req){
- if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']||''))throw Error('Unsupported content type');
+ if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']||''))throw Object.assign(Error('Unsupported content type'),{status:415});
+ const declared=req.headers['content-length'];
+ if(declared!==undefined&&(!/^[0-9]+$/.test(declared)||Number(declared)>900000))throw Object.assign(Error('Request too large'),{status:413});
  let size=0;const chunks=[];
- for await(const chunk of req){size+=chunk.length;if(size>900000)throw Error('Request too large');chunks.push(chunk)}
+ for await(const chunk of req){size+=chunk.length;if(size>900000)throw Object.assign(Error('Request too large'),{status:413});chunks.push(chunk)}
  return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }

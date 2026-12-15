@@ -51,7 +51,7 @@ try{
  await page.screenshot({path:'studio-test-results/dashboard-dark.png',fullPage:true});
  for(const width of [1440,820,390,320]){
   await page.setViewportSize({width,height:900});
-  for(const path of ['/','/profile','/projects','/certificates','/media','/inventory','/articles','/articles/new']){
+  for(const path of ['/','/profile','/projects','/certificates','/media','/inventory','/articles','/articles/new','/portfolio','/projects/new']){
    const r=await page.goto(origin+path);
    assert.equal(r.status(),200,path);
    assert.equal(await page.locator('h1').count(),1,path);
@@ -122,12 +122,19 @@ try{
  await page.screenshot({path:'studio-test-results/certificate-mobile.png',fullPage:true});
  for(const mode of ['dark','light']){
   if(await page.locator('html').getAttribute('data-theme')!==mode)await page.locator('[data-theme-toggle]').click();
-  for(const path of ['/','/articles/new','/projects','/profile','/certificates','/certificates/new']){
+  for(const path of ['/','/articles/new','/projects','/profile','/certificates','/certificates/new','/portfolio','/projects/new']){
    await page.goto(origin+path);
    const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
    assert.deepEqual(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],mode+' '+path);
   }
  }
+ await page.goto(origin+'/portfolio');
+ await page.locator('input[name=confirm]').check();
+ const approval=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/portfolio'));
+ await page.getByRole('button',{name:'تأیید نسخه انتشار',exact:true}).click();
+ assert.equal((await approval).status(),303);
+ assert.equal(db.portfolio.list().length,1);
+ await page.screenshot({path:'studio-test-results/portfolio-approval.png',fullPage:true});
  await importLegacyArticles(db);
  const group=db.list().filter(a=>a.translation_group==='legacy-learning-german-as-a-developer-a-systems-approach');
  for(const a of group.filter(r=>['en','fa'].includes(r.language)))db.save({...db.find(a.id),status:'published'},a.id,a.revision,'browser-test');

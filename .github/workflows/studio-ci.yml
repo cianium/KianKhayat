@@ -31,9 +31,24 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: node --test studio/*.test.mjs
       - run: cp studio/.env.example studio/.env && docker compose -f studio/compose.yaml config --quiet
       - run: docker build -t studio-ci -f studio/Dockerfile .
+      - name: Runtime container smoke and private backup
+        run: |
+          set -Eeuo pipefail
+          docker run -d --name studio-runtime-check --read-only --cap-drop ALL --security-opt no-new-privileges --memory 512m --cpus 1 --pids-limit 128 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m --tmpfs /data:rw,nosuid,nodev,size=64m,uid=1000,gid=1000,mode=0700 -e GOOGLE_CLIENT_ID=fixture -e GOOGLE_CLIENT_SECRET=fixture -e GOOGLE_OWNER_EMAIL=fixture@gmail.com studio-ci
+          trap 'docker logs studio-runtime-check; docker rm -f studio-runtime-check' EXIT
+          for i in $(seq 1 30); do
+            if docker exec studio-runtime-check node -e "fetch('http://127.0.0.1:8080/healthz',{headers:{host:'manage.kiankhayat.me'}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then break; fi
+            sleep 1
+          done
+          docker exec studio-runtime-check node -e "if(process.getuid()===0)process.exit(1);fetch('http://127.0.0.1:8080/',{headers:{host:'manage.kiankhayat.me'}}).then(r=>process.exit(r.status===401?0:1)).catch(()=>process.exit(1))"
+          docker exec studio-runtime-check node /app/backup.mjs create /data/ci-backup
+          docker exec studio-runtime-check node /app/backup.mjs verify /data/ci-backup
+          docker exec studio-runtime-check node /app/backup.mjs restore /data/ci-backup /data/ci-restored.sqlite
+          docker stats --no-stream studio-runtime-check
       - run: npx playwright install --with-deps chromium
       - run: node studio/browser-check.mjs
       - name: Build approved snapshot in isolated workspace

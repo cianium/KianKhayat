@@ -60,7 +60,7 @@ export async function exportPortfolio(store,id,directory){
   const profile=p.profile.data,publicProfile={};
   for(const key of ['names','bio','focus','location'])publicProfile[key]=Object.fromEntries(locales.map(l=>[l,string(profile[key]?.[l],key==='bio'?4000:500)]));
   for(const l of locales)if(!publicProfile.names[l].trim()||!publicProfile.bio[l].trim())throw Error('Missing profile text');
-  publicProfile.socials=Object.fromEntries(Object.entries(profile.socials||{}).map(([k,v])=>[string(k,150),url(v)]));
+  publicProfile.socials=Object.fromEntries(Object.entries(profile.socials||{}).filter(([,v])=>v).map(([k,v])=>[string(k,150),url(v)]));
   const portraitTargets={light:'src/assets/originals/15793.jpg',dark:'src/assets/originals/123.png'};
   for(const [slot,target] of Object.entries(portraitTargets)){
    const ref=profile.portraits?.[slot];

@@ -20,6 +20,7 @@ const blogCSS=readFileSync(new URL('./blog.css',import.meta.url));
 const blogScript=readFileSync(new URL('./blog-ui.js',import.meta.url));
 const uiScript=readFileSync(new URL('./studio-ui.js',import.meta.url));
 const headers=(res,admin)=>{
+ res.setHeader('Strict-Transport-Security','max-age=31536000');
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Referrer-Policy','same-origin');
@@ -38,12 +39,13 @@ async function googleJSON(url,options={}){
 }
 export function createStudio(config,store){
  let attempts=[],uploadBusy=false;
- return http.createServer({requestTimeout:15000,headersTimeout:10000,maxHeaderSize:16384},async(req,res)=>{
+ const server=http.createServer({requestTimeout:30000,headersTimeout:10000,maxHeaderSize:16384,keepAliveTimeout:5000},async(req,res)=>{
   try{
    const host=req.headers.host;
    if(host!==new URL(MANAGE).host&&host!==new URL(BLOG).host)return plain(res,421,'Unknown host');
    const admin=host===new URL(MANAGE).host;
    headers(res,admin);
+   if((req.url||'').length>4096)return plain(res,414,'URI too long');
    if(!req.url?.startsWith('/')||req.url.startsWith('//'))return plain(res,400,'Invalid URL');
    const url=new URL(req.url,admin?MANAGE:BLOG), path=url.pathname;
    const get=req.method==='GET',post=req.method==='POST';
@@ -52,7 +54,7 @@ export function createStudio(config,store){
    if(get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');
    if(admin&&get&&path==='/studio-ui.js')return send(res,200,uiScript,'text/javascript; charset=utf-8');
    if(get&&path==='/robots.txt')return plain(res,200,admin?'User-agent: *\nDisallow: /\n':robots);
-   if(get&&path==='/healthz')return plain(res,200,'ok');
+   if(get&&path==='/healthz')return plain(res,store.ready()?200:503,store.ready()?'ok':'not ready');
    const articleAsset=path.match(assetPattern);
    if(!admin){
     if(!get)return plain(res,405,'Method not allowed');
@@ -88,7 +90,7 @@ export function createStudio(config,store){
    if(get&&path==='/auth/callback'){
     const id=readCookie(req,OAUTH),transaction=id&&store.takeOAuth(id);
     res.setHeader('Set-Cookie',cookie(OAUTH,'',0));
-    if(!transaction||!equal(url.searchParams.get('state'),transaction.state)||!url.searchParams.get('code'))return plain(res,403,'Login denied');
+    if(!transaction||!equal(url.searchParams.get('state'),transaction.state)||!url.searchParams.get('code')||url.searchParams.get('code').length>2048)return plain(res,403,'Login denied');
     // The access token is obtained directly from Google's fixed TLS endpoint using the
     // authorization code, confidential client credentials, redirect URI and PKCE verifier.
     // Identity is read from Google's authenticated UserInfo endpoint, never browser claims.
@@ -133,7 +135,7 @@ export function createStudio(config,store){
       res.setHeader('Content-Disposition','attachment; filename="resume.pdf"');
       return send(res,200,Buffer.from(file.bytes),'application/pdf');
      }
-     try{return send(res,200,await preparePortrait(Buffer.from(file.bytes)),'image/webp')}catch{return plain(res,422,'Invalid image')}
+     try{return send(res,200,file.mime==='image/webp'?Buffer.from(file.bytes):await preparePortrait(Buffer.from(file.bytes)),'image/webp')}catch{return plain(res,422,'Invalid image')}
     }
     if(post){
      if(req.headers.origin!==MANAGE||!equal(req.headers['x-studio-csrf'],session.csrf))return plain(res,403,'Invalid origin or CSRF token');
@@ -161,7 +163,7 @@ export function createStudio(config,store){
      const source=typeof path==='string'?(path.startsWith('/uploads/')?path.slice(1):'public'+path):'';
      const file=source&&store.catalog.mediaBySource(source);
      if(!file)return plain(res,404,'Cover not found');
-     try{return send(res,200,await prepareCover(Buffer.from(file.bytes)),'image/webp')}catch{return plain(res,422,'Invalid image')}
+     try{return send(res,200,file.mime==='image/webp'?Buffer.from(file.bytes):await prepareCover(Buffer.from(file.bytes)),'image/webp')}catch{return plain(res,422,'Invalid image')}
     }
     if(post){
      if(req.headers.origin!==MANAGE||!equal(req.headers['x-studio-csrf'],session.csrf))return plain(res,403,'Invalid origin or CSRF token');
@@ -193,7 +195,7 @@ export function createStudio(config,store){
       res.setHeader('Content-Disposition','attachment; filename="certificate.pdf"');
       return send(res,200,Buffer.from(file.bytes),'application/pdf');
      }
-     try{return send(res,200,await prepareCertificateImage(Buffer.from(file.bytes)),'image/webp')}catch{return plain(res,422,'Invalid image')}
+     try{return send(res,200,file.mime==='image/webp'?Buffer.from(file.bytes):await prepareCertificateImage(Buffer.from(file.bytes)),'image/webp')}catch{return plain(res,422,'Invalid image')}
     }
     if(post){
      if(req.headers.origin!==MANAGE||!equal(req.headers['x-studio-csrf'],session.csrf))return plain(res,403,'Invalid origin or CSRF token');
@@ -325,13 +327,17 @@ export function createStudio(config,store){
     }
    }
    return plain(res,404,'Not found');
-  }catch{if(!res.headersSent)plain(res,500,'Request failed');else res.end()}
+  }catch(error){if(!res.headersSent)plain(res,[413,415].includes(error.status)?error.status:500,'Request failed');else res.end()}
  });
+ server.maxConnections=128;server.maxRequestsPerSocket=100;
+ return server;
 }
 if(process.argv[1]&&import.meta.url===new URL('file:'+process.argv[1]).href){
- const config=configuration();mkdirSync(dirname(config.db),{recursive:true});
- const store=openStore(config.db);const server=createStudio(config,store);
+ process.umask(0o077);
+ const config=configuration();mkdirSync(dirname(config.db),{recursive:true,mode:0o700});
+ const store=openStore(config.db);store.bindIdentity(config);const server=createStudio(config,store);
+ const scheduler=setInterval(()=>{try{store.publishDue();store.clean()}catch{console.error('Studio maintenance failed')}},15000);scheduler.unref();
  server.listen(config.port,'0.0.0.0',()=>console.log('Studio listening'));
- const stop=()=>server.close(()=>{store.close();process.exit(0)});
+ let stopping=false;const stop=()=>{if(stopping)return;stopping=true;clearInterval(scheduler);server.close(()=>{store.close();process.exit(0)});setTimeout(()=>{server.closeAllConnections()},10000).unref()};
  process.on('SIGTERM',stop);process.on('SIGINT',stop);
 }
