@@ -56,7 +56,7 @@ try {
       }
       if (path === '/certificates/') {
         await scan(theme, path, 'certificates');
-        await page.locator('.cert-card').first().click();
+        await page.locator('.cert-card [data-cert-preview]').first().click();
         await scan(theme, path, 'certificate-lightbox');
       }
       if (path === '/articles/') {

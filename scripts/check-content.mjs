@@ -34,7 +34,7 @@ for(const [collection,key] of [['projects','PROJECTS'],['certificates','CERTS'],
     }
   });
 }
-const paths=['index.html','work/index.html','articles/index.html','contact/index.html','privacy/index.html','404.html'];
+const paths=['index.html','work/index.html','certificates/index.html','articles/index.html','contact/index.html','privacy/index.html','404.html'];
 const documents=paths.map(path=>parseHTML(fs.readFileSync('dist/en/'+path,'utf8')).document);
 const texts=new Set(),attrs=new Map();
 for(const document of documents) {

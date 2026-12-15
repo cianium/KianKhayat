@@ -81,7 +81,7 @@ test('certificate timeline, category search, disabled missing download and modal
   await expect(page.locator('.cert-card:visible')).toHaveCount(8);
   await page.locator('[data-filter="python"]').click();await expect(page.locator('.cert-card:visible')).toHaveCount(3);
   await page.locator('#cert-search').fill('Essentials 2');await expect(page.locator('.cert-card:visible')).toHaveCount(1);
-  await page.locator('.cert-card:visible').click();await expect(page.locator('#cert-modal-title')).toHaveText('Python Essentials 2');
+  await page.locator('.cert-card:visible [data-cert-preview]').click();await expect(page.locator('#cert-modal-title')).toHaveText('Python Essentials 2');
   await expect(page.locator('.cert-lb-btn.primary')).toBeDisabled();
   await page.keyboard.press('Shift+Tab');await expect(page.locator('#cert-modal [data-close]').last()).toBeFocused();
   await page.keyboard.press('Tab');await expect(page.locator('#cert-modal .modal-close')).toBeFocused();
@@ -131,4 +131,21 @@ test('mobile RTL and desktop layouts do not overflow and scripts do not throw',a
   }
   expect(errors).toEqual([]);
   await ready(page,'/');await page.setViewportSize({width:390,height:844});
+});
+
+test('mobile menu dismisses outside, on scroll, Escape and navigation in all locales',async({page})=>{
+ test.setTimeout(90000);
+ await page.setViewportSize({width:390,height:844});
+ for(const port of [4322,4323,4324]){
+  const origin='http://127.0.0.1:'+port;
+  await ready(page,origin+'/work/');
+  const button=page.locator('#ham-btn'),menu=page.locator('#mobile-menu');
+  const open=async()=>{await button.click();await expect(menu).toBeVisible();await expect(button).toHaveAttribute('aria-expanded','true')};
+  const closed=async()=>{await expect(menu).not.toBeVisible();await expect(button).toHaveAttribute('aria-expanded','false')};
+  await open();await page.locator('.nav-logo').hover();await page.mouse.click(8,40);await closed();
+  await open();await page.evaluate(()=>window.scrollTo(0,300));await closed();
+  await page.evaluate(()=>window.scrollTo(0,0));await open();await page.keyboard.press('Escape');await closed();await expect(button).toBeFocused();
+  await open();await menu.locator('a[href="/certificates/"]').click();await expect(page).toHaveURL(origin+'/certificates/');await closed();
+  await expect(menu.locator('[data-nav="certificates"]')).toHaveAttribute('aria-current','page');
+ }
 });

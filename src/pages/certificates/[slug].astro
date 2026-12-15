@@ -1,0 +1,44 @@
+---
+import {getCollection,type CollectionEntry} from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import {siteLanguage} from '../../data/sites';
+import {ui} from '../../data/interface';
+import {displayName} from '../../data/translate';
+import {seo} from '../../data/seo';
+export async function getStaticPaths(){
+ return (await getCollection('certificates')).map(c=>({params:{slug:c.data.slug},props:{entry:c}}));
+}
+interface Props {entry:CollectionEntry<'certificates'>}
+const source=Astro.props.entry.data;
+const tr=siteLanguage==='en'?undefined:source.translations[siteLanguage];
+const cert={...source,...tr};
+const title=displayName(cert.name,siteLanguage);
+const issuer=displayName(cert.issuer,siteLanguage);
+const description=displayName(cert.description,siteLanguage);
+const categoryLabels:Record<string,string>={goethe:'Goethe',python:'Python',linux:'Linux',web:'Web Dev'};
+const category=categoryLabels[source.category]||source.category;
+---
+<Layout page="certificates" title={`${ui('certificateSeo',siteLanguage)}: ${cert.name} | ${seo.name}`} description={cert.description} image={source.image}>
+ <main class="page active" id="page-certificate">
+  <article class="container credential-detail" data-no-translate>
+   <a class="project-link credential-back" href="/certificates/"><span aria-hidden="true">{siteLanguage==='fa'?'→':'←'}</span> {ui('allCertificates',siteLanguage)}</a>
+   <header class="credential-detail-header"><div class="section-eyebrow">{ui('certificate',siteLanguage)}</div><h1>{title}</h1><p>{issuer}</p></header>
+   <div class="credential-detail-grid">
+    <section class="credential-document" aria-labelledby="credential-document-heading">
+     <h2 id="credential-document-heading">{ui('certificateFile',siteLanguage)}</h2>
+     {source.image?<a href={source.image} target="_blank" rel="noopener" class="credential-document-image"><img src={source.image} alt={title} decoding="async"/></a>:source.pdf?<object class="credential-pdf" data={source.pdf} type="application/pdf" aria-label={title} tabindex="-1"><p>{ui('unavailable',siteLanguage)}</p></object>:<div class="credential-document-placeholder"><span aria-hidden="true">{source.emoji}</span><p>{ui('certificateNoFile',siteLanguage)}</p></div>}
+     <div class="credential-actions">
+      {(source.pdf||source.image)&&<a class="project-link primary" href={source.pdf||source.image} target="_blank" rel="noopener">{ui('openFile',siteLanguage)}</a>}
+      {source.image&&<a class="project-link" href={source.image} download>{ui('downloadImage',siteLanguage)}</a>}
+      {source.pdf&&<a class="project-link" href={source.pdf} download>{ui('downloadPDF',siteLanguage)}</a>}
+      {source.credentialUrl&&<a class="project-link" href={source.credentialUrl} target="_blank" rel="noopener">{ui('credential',siteLanguage)} ↗</a>}
+     </div>
+    </section>
+    <section class="credential-information" aria-label={ui('certificateDetails',siteLanguage)}>
+     <dl><div><dt>{ui('certificateIssuer',siteLanguage)}</dt><dd>{issuer}</dd></div><div><dt>{ui('certificateDate',siteLanguage)}</dt><dd>{cert.date}</dd></div><div><dt>{ui('certificateCategory',siteLanguage)}</dt><dd>{category}</dd></div></dl>
+     <h2>{ui('certificateAbout',siteLanguage)}</h2><p>{description}</p>
+    </section>
+   </div>
+  </article>
+ </main>
+</Layout>

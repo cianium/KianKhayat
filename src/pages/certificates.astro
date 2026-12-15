@@ -5,18 +5,20 @@ import {getCollection} from "astro:content";
 import {siteLanguage} from '../data/sites';
 import {ui} from '../data/interface';
 import {studioPublic} from "../data/studio-public";
-const extraCategories=studioPublic.active?[...new Set((await getCollection("certificates")).map(c=>c.data.category))].filter(c=>!["goethe","python","linux","web","all"].includes(c)):[];
+const certificates=await getCollection("certificates");
+const categories=[...new Set(certificates.map(c=>c.data.category))];
+const extraCategories=studioPublic.active?categories.filter(c=>!["goethe","python","linux","web","all"].includes(c)):[];
 ---
 <Layout page="certificates">
 <main class="page active" id="page-certificates">
 <div class="section" style="padding-top: 120px;">
 <div class="container">
-<div class="section-header">
+<header class="credentials-hero"><div class="section-header">
 <div class="section-eyebrow" data-no-translate>{ui('credentialsEyebrow',siteLanguage)}</div>
 <h1 class="section-title h1" data-no-translate>{ui('certificates',siteLanguage)}</h1>
 <p class="section-desc" data-no-translate>{ui('credentialsIntro',siteLanguage)}</p>
 <a class="project-link" href="/work/" data-no-translate>{ui('back',siteLanguage)}</a>
-</div>
+</div><div class="credentials-stats" data-no-translate><div><strong>{new Intl.NumberFormat(siteLanguage).format(certificates.length)}</strong><span>{ui('certificateCount',siteLanguage)}</span></div><div><strong>{new Intl.NumberFormat(siteLanguage).format(categories.length)}</strong><span>{ui('certificateCategories',siteLanguage)}</span></div></div></header>
 <div class="work-panel active" id="work-panel-certificates">
 <div class="certs-controls">
 <div class="search-box" role="search">
@@ -30,7 +32,8 @@ const extraCategories=studioPublic.active?[...new Set((await getCollection("cert
 <button aria-pressed="false" class="cert-filter-btn" data-filter="web">🌐 Web Dev</button>
 {extraCategories.map(category=><button aria-pressed="false" class="cert-filter-btn" data-filter={category} data-no-translate>{category}</button>)}
 </div>
-<div class="cert-timeline stagger" id="certs-grid"><Certificates /></div>
+<p data-cert-empty class="credentials-empty" role="status" hidden data-no-translate>{ui('noCertificateMatches',siteLanguage)}</p>
+<div class="cert-timeline stagger credentials-grid" id="certs-grid"><Certificates /></div>
 </div>
 </div>
 </div>

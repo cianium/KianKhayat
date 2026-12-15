@@ -1,5 +1,18 @@
 import type {Language} from './sites';
 const labels = {
+  certificateDetails:{en:'Certificate details',de:'Zertifikatdetails',fa:'جزئیات مدرک'},
+  certificatePreview:{en:'Quick preview',de:'Schnellansicht',fa:'پیش‌نمایش سریع'},
+  certificateIssuer:{en:'Issued by',de:'Ausgestellt von',fa:'صادرکننده'},
+  certificateDate:{en:'Issue date',de:'Ausstellungsdatum',fa:'تاریخ صدور'},
+  certificateCategory:{en:'Category',de:'Kategorie',fa:'دسته‌بندی'},
+  certificateAbout:{en:'About this certificate',de:'Über dieses Zertifikat',fa:'درباره این مدرک'},
+  certificateFile:{en:'Certificate document',de:'Zertifikatsdokument',fa:'سند مدرک'},
+  certificateNoFile:{en:'No public document attached yet.',de:'Noch kein öffentliches Dokument vorhanden.',fa:'هنوز فایل عمومی برای این مدرک ثبت نشده است.'},
+  allCertificates:{en:'All certificates',de:'Alle Zertifikate',fa:'همه مدارک'},
+  certificateCount:{en:'Certificates',de:'Zertifikate',fa:'مدرک'},
+  certificateCategories:{en:'Categories',de:'Kategorien',fa:'دسته‌بندی'},
+  noCertificateMatches:{en:'No certificates match your search.',de:'Keine passenden Zertifikate gefunden.',fa:'مدرکی مطابق جست‌وجو یافت نشد.'},
+  certificateSeo:{en:'Certificate',de:'Zertifikat',fa:'مدرک'},
   journalLatest:{en:'Latest articles',de:'Neueste Artikel',fa:'تازه‌ترین مقاله‌ها'},
   articleArchive:{en:'Original archive',de:'Ursprüngliches Archiv',fa:'آرشیو نوشته‌های اولیه'},
   browseJournal:{en:'Browse journal',de:'Journal durchsuchen',fa:'مرور ژورنال'},

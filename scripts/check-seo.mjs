@@ -5,7 +5,8 @@ import {parseHTML, DOMParser} from 'linkedom';
 const sites={en:'https://kiankhayat.me',de:'https://de.kiankhayat.me',fa:'https://fa.kiankhayat.me'};
 const projects=fs.readdirSync('src/content/projects').filter(f=>f.endsWith('.json')).map(f=>JSON.parse(fs.readFileSync(`src/content/projects/${f}`,'utf8'))).sort((a,b)=>a.order-b.order);
 const articles=fs.readdirSync('src/content/articles').filter(f=>f.endsWith('.json')).map(f=>JSON.parse(fs.readFileSync(`src/content/articles/${f}`,'utf8'))).filter(a=>!a.draft).sort((a,b)=>a.order-b.order);
-const paths=['/','/work/','/certificates/','/articles/','/contact/','/privacy/',...projects.map(project=>`/work/${project.slug}/`),...articles.map(article=>`/articles/${article.slug}/`)];
+const certificates=fs.readdirSync('src/content/certificates').filter(f=>f.endsWith('.json')).map(f=>JSON.parse(fs.readFileSync(`src/content/certificates/${f}`,'utf8'))).sort((a,b)=>a.order-b.order||a.slug.localeCompare(b.slug));
+const paths=['/','/work/','/certificates/','/articles/','/contact/','/privacy/',...certificates.map(c=>`/certificates/${c.slug}/`),...projects.map(project=>`/work/${project.slug}/`),...articles.map(article=>`/articles/${article.slug}/`)];
 const studio=JSON.parse(fs.readFileSync('src/data/studio-public.json','utf8'));
 const migrated=article=>{const target=studio.active&&article&&studio.legacyRedirects?.[article.slug];return target?'https://blog.kiankhayat.me/'+encodeURIComponent(target.language)+'/'+encodeURIComponent(target.slug)+'/':undefined};
 const dictionaries=JSON.parse(fs.readFileSync('src/data/translations.json','utf8'));
@@ -38,7 +39,7 @@ for(const [lang,origin] of Object.entries(sites)) {
     assert.equal(document.querySelector('meta[property="og:title"]').content,document.title);
     assert.equal(document.querySelector('meta[name="twitter:description"]').content,document.querySelector('meta[name="description"]').content);
     assert(!titles.has(document.title));titles.add(document.title);
-    if(lang==='fa'&&!article)for(const el of document.querySelectorAll('title,meta[name="description"],meta[property="og:title"],meta[property="og:description"],meta[property="og:site_name"],meta[name="twitter:title"],meta[name="twitter:description"]'))assert(!/[a-z]/i.test(el.content||el.textContent),'Persian metadata contains Latin text');
+    if(lang==='fa'&&!article&&!path.startsWith('/certificates/')||lang==='fa'&&path==='/certificates/')for(const el of document.querySelectorAll('title,meta[name="description"],meta[property="og:title"],meta[property="og:description"],meta[property="og:site_name"],meta[name="twitter:title"],meta[name="twitter:description"]'))assert(!/[a-z]/i.test(el.content||el.textContent),'Persian metadata contains Latin text');
     const graph=JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
     assert.equal(graph.find(node=>node['@type']==='WebSite').inLanguage,lang);
     const page=graph.find(node=>['WebPage','ContactPage'].includes(node['@type']));

@@ -71,7 +71,7 @@ async function certificateFixture(page:any,media:object) {
     await route.fulfill({response,body:document.toString()});
   });
   await ready(page,'/certificates/');
-  await page.locator('.cert-card').first().click();
+  await page.locator('.cert-card [data-cert-preview]').first().click();
 }
 test('certificate image, PDF download, credential link and focus return',async({page})=>{
   await certificateFixture(page,{image:'/photo.jpg',pdf:'/test-certificate.pdf',credentialUrl:'https://example.com/credential'});
@@ -84,7 +84,7 @@ test('certificate image, PDF download, credential link and focus return',async({
   const stream=await download.createReadStream();let received='';
   for await(const chunk of stream!)received+=chunk.toString();
   expect(received).toBe(testPDF());
-  await page.keyboard.press('Escape');await expect(page.locator('.cert-card').first()).toBeFocused();
+  await page.keyboard.press('Escape');await expect(page.locator('.cert-card [data-cert-preview]').first()).toBeFocused();
 });
 test('PDF-only preview and failed-image fallback keep the file reachable',async({page})=>{
   await certificateFixture(page,{pdf:'/test-certificate.pdf'});
@@ -146,4 +146,29 @@ test('Work and credentials are independent localized pages; framework metadata i
     await ready(page,origin+'/work/personal-hq/');
     await expect(page.locator('.project-detail-stack .portfolio-frameworks')).toContainText('Astro');
   }
+});
+
+test('certificate detail routes, language switching and files without JavaScript',async({browser,page})=>{
+ test.setTimeout(90000);
+ const context=await browser.newContext({javaScriptEnabled:false});
+ const staticPage=await context.newPage();
+ for(const port of [4322,4323,4324]){
+  const origin='http://127.0.0.1:'+port;
+  await staticPage.goto(origin+'/certificates/');
+  const link=staticPage.locator('.credential-actions a').first();
+  const href=await link.getAttribute('href');
+  expect(href).toMatch(/^\/certificates\/[a-z0-9-]+\/$/);
+  await link.click();
+  await expect(staticPage.locator('.credential-detail h1')).not.toBeEmpty();
+  await expect(staticPage.locator('.credential-information dl')).toBeVisible();
+  await expect(staticPage.locator('link[hreflang]')).toHaveCount(4);
+  await staticPage.setViewportSize({width:360,height:800});
+  expect(await staticPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await context.close();
+ await ready(page,'/certificates/');
+ await page.locator('#cert-search').fill('zz-no-match-zz');
+ await expect(page.locator('[data-cert-empty]')).toBeVisible();
+ await page.locator('#cert-search').fill('');
+ await expect(page.locator('[data-cert-empty]')).not.toBeVisible();
 });

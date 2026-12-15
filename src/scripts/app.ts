@@ -3,6 +3,7 @@ import {initTheme} from './theme';
 import {initModals} from './modals';
 import {initContact} from './contact';
 import {initWork} from './work';
+import {initMobileMenu} from './mobile-menu';
 import {loadActivityHeatmap} from './heatmap';
 
 initLanguage();initTheme();initModals();initContact();initWork();
@@ -15,10 +16,7 @@ document.querySelectorAll<HTMLElement>('.nav-link[data-nav]').forEach(link=>{
 document.querySelectorAll<HTMLButtonElement>('button[data-nav]').forEach(button=>button.addEventListener('click',()=>{
   location.href=button.dataset.nav==='home'?'/':`/${button.dataset.nav}/`;
 }));
-const menu=document.getElementById('mobile-menu')!;
-const hamburger=document.getElementById('ham-btn')!;
-hamburger.addEventListener('click',()=>{hamburger.setAttribute('aria-expanded',String(menu.classList.toggle('open')))});
-document.addEventListener('keydown',event=>{if(event.key==='Escape' && menu.classList.contains('open')){menu.classList.remove('open');hamburger.setAttribute('aria-expanded','false');hamburger.focus()}});
+initMobileMenu();
 if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   document.documentElement.classList.add('motion-ready');
   const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
