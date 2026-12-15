@@ -2,6 +2,7 @@
 import {openStore} from './store.mjs';
 import {migrateLegacy} from './import-legacy.mjs';
 import {exportPortfolio} from './portfolio-export.mjs';
+import {projectInput} from './projects.mjs';
 import {importLegacyArticles} from './blog-migration.mjs';
 import sharp from 'sharp';
 const out=process.argv[2];if(!out)throw Error('Provide new fixture directory');
@@ -15,6 +16,13 @@ try{
  store.catalog.replaceProfileMedia('light',img,profile.revision,'ci');
  const archived=store.catalog.get('project','nightwalker-hub');
  store.catalog.save('project',archived.key,archived.data,'archived',archived.revision,'ci');
+ // Exercise owner-approved link and label edits for an existing verified project.
+ const personal=store.catalog.get('project','personal-hq'),form=new URLSearchParams();
+ for(const k of ['title','summary','documentation','status','order','emoji','colorA','colorB','githubUrl','liveUrl'])form.set(k,String(personal.data[k]??''));
+ form.set('tags',personal.data.tags.join(', '));form.set('featured',personal.data.featured?'1':'0');
+ form.set('liveUrl','https://example.com/approved-demo');form.set('demoLabel','Approved Demo');
+ const edited=projectInput(form,personal.data);
+ store.catalog.save('project',personal.key,edited,'draft',personal.revision,'ci');
  const key='studio-fixture-project',data={slug:key,order:99,featured:true,title:'Studio fixture project',summary:'Synthetic release integration project',shortSummary:'Synthetic short card',frameworks:['Astro'],tags:['Astro'],status:'Planned',emoji:'🌐',colorA:'#DDB967',colorB:'#B08940',links:[],translations:{de:{title:'Studio-Testprojekt',summary:'Synthetisches Testprojekt',tags:['Astro'],status:'Geplant',links:[]},fa:{title:'پروژه آزمایشی استودیو',summary:'پروژه آزمایشی انتشار',tags:['Astro'],status:'برنامه‌ریزی شده',links:[]}}};
  store.catalog.save('project',key,data,'draft',0,'ci');
  store.catalog.replaceProjectCover(key,img,1,'ci');

@@ -21,7 +21,7 @@ const count=(await getCollection('projects')).length;
           <a class="project-link" href="/certificates/">{ui('certificates',siteLanguage)} <span aria-hidden="true">{siteLanguage==='fa'?'←':'→'}</span></a>
         </div>
       </header>
-      <div class="projects-grid portfolio-grid" id="projects-grid"><Projects /></div>
+      <div class="projects-grid portfolio-grid stagger" id="projects-grid"><Projects /></div>
       {count===0 && <p class="section-desc" data-no-translate>{ui('noProjects',siteLanguage)}</p>}
     </div>
   </section>

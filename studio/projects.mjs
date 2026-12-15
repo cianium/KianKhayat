@@ -17,6 +17,8 @@ export function projectInput(form,old={}){
  const frameworks=form.has('frameworks')?list('frameworks',20):old.frameworks;
  const presentation=(previous,suffix='')=>Object.fromEntries(Object.entries({shortSummary:360,coverAlt:300,sourceLabel:60,demoLabel:60,seoTitle:180,seoDescription:320}).map(([key,max])=>[key,form.has(key+suffix)?field(key+suffix,max)||undefined:previous[key]]));
  const githubUrl=link('githubUrl'),liveUrl=link('liveUrl'),featured=form.get('featured')==='1';
+ if(githubUrl&&!/^\/[^/]+\/[^/]+\/?$/.test(new URL(githubUrl).pathname))throw Error('Use a repository URL');
+ if(status==='Live'&&!liveUrl)throw Error('Live projects require a demo URL');
  const emoji=field('emoji',24,true),colorA=field('colorA',7,true),colorB=field('colorB',7,true);
  if(![colorA,colorB].every(s=>/^#[0-9a-f]{6}$/i.test(s)))throw Error('Invalid color');
  const sameURL=(a,b)=>{if(!a||!b)return false;try{return new URL(a).href===new URL(b).href}catch{return a===b}};
@@ -35,15 +37,21 @@ export function projectInput(form,old={}){
    // Preserve the absence of an unchanged optional action in imported content.
    if(after&&!seen.has(i)&&!sameURL(before,after)&&!out.some(x=>sameURL(x.url,after)))out.push({label,url:after,...(primary?{primary:true}:{})});
   });
+  if(out.length&&!out.some(l=>l.primary===true))out[0]={...out[0],primary:true};
+  if(out.filter(l=>l.primary===true).length>1){const preferred=out.findIndex(l=>sameURL(l.url,liveUrl));const index=preferred<0?out.findIndex(l=>l.primary===true):preferred;return out.map((l,i)=>({...l,primary:i===index}));}
   return out;
  };
  const translations={...old.translations};
  for(const lang of ['fa','de']){
-  const prev=translations[lang]||{},t=field('title_'+lang,180),s=field('summary_'+lang,12000),doc=field('documentation_'+lang,40000);
+  const prev=translations[lang]||{};
+  const localeField=(key,max)=>form.has(key+'_'+lang)?field(key+'_'+lang,max):prev[key]||'';
+  const t=localeField('title',180),s=localeField('summary',12000),doc=localeField('documentation',40000);
+  const localStatus=field('status_'+lang,180);
+  const explicitStatus=localStatus&&(status===old.status||localStatus!==prev.status);
   if(!t&&!s&&!doc&&!prev.title&&!Object.values(presentation(prev,'_'+lang)).some(Boolean)&&!field('tags_'+lang,2000)&&!field('status_'+lang,180)){delete translations[lang];continue}
   translations[lang]={...prev,...presentation(prev,'_'+lang),title:t||title,summary:s||summary,documentation:doc||undefined,
    tags:form.has('tags_'+lang)&&field('tags_'+lang,2000)?list('tags_'+lang):JSON.stringify(tags)===JSON.stringify(old.tags)?prev.tags??tags:tags,
-   status:form.has('status_'+lang)&&field('status_'+lang,180)?field('status_'+lang,180):status===old.status?prev.status??localizedStatus[lang][status]:localizedStatus[lang][status],
+   status:explicitStatus?localStatus:status===old.status?prev.status??localizedStatus[lang][status]:localizedStatus[lang][status],
    links:linksFor(prev.links,lang),emoji:emoji===old.emoji?prev.emoji??emoji:emoji,
    colorA:colorA===old.colorA?prev.colorA??colorA:colorA,colorB:colorB===old.colorB?prev.colorB??colorB:colorB};
  }

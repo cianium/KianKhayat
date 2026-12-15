@@ -14,7 +14,7 @@ const projects=(await getCollection('projects')).sort((a,b)=>a.data.order-b.data
   const title=displayName(item.title,siteLanguage);
   const frameworks=projectFrameworks(p);
   const tags=item.tags.filter(tag=>!frameworks.includes(tag));
-  return <article class="project-card portfolio-card" data-no-translate>
+  return <article class="project-card portfolio-card fade-up" data-no-translate>
     <a class="portfolio-cover-link" href={`/work/${p.slug}/`} tabindex="-1" aria-hidden="true"><ProjectCover thumbnail={p.thumbnail} title={title} alt={tr?tr.coverAlt:p.coverAlt} emoji={item.emoji??p.emoji}/></a>
     <div class="project-body">
       <div class="portfolio-card-meta"><span class="tag-primary">{item.status}</span>{p.featured&&<span class="portfolio-featured">{ui('featured',siteLanguage)}</span>}</div>

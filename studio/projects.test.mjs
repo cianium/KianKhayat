@@ -99,3 +99,19 @@ test('project presentation fields are localized, bounded and preserved on legacy
  assert.equal(preserved.translations.fa.shortSummary,d.translations.fa.shortSummary);
  f.set('shortSummary','x'.repeat(361));assert.throws(()=>projectInput(f));
 });
+
+test('changing URLs and workflow status keeps remaining links, localized content and safe validation',()=>{
+ const f=form(),d=projectInput(f);
+ f.set('title_de','Projekt');f.set('summary_de','Deutsche Beschreibung');f.set('documentation_de','Technische Dokumentation');
+ f.set('status_de','In Entwicklung');f.set('status_fa','در حال ساخت');
+ const localized=projectInput(f,d);
+ const edit=form();edit.set('status','Planned');edit.set('liveUrl','');edit.set('githubUrl','https://github.com/example/revised');edit.set('status_de','In Entwicklung');edit.set('status_fa','در حال ساخت');
+ const changed=projectInput(edit,localized);
+ assert.equal(changed.githubUrl,'https://github.com/example/revised');
+ assert.equal(changed.liveUrl,undefined);
+ assert.equal(changed.links.length,1);assert.equal(changed.links[0].primary,true);
+ assert.equal(changed.translations.de.title,'Projekt');assert.equal(changed.translations.de.documentation,'Technische Dokumentation');
+ assert.equal(changed.translations.de.status,'Geplant');assert.equal(changed.translations.fa.status,'برنامه‌ریزی شده');
+ edit.set('status','Live');assert.throws(()=>projectInput(edit,localized),/demo URL/);
+ edit.set('status','Planned');edit.set('githubUrl','https://github.com/example');assert.throws(()=>projectInput(edit,localized),/repository URL/);
+});

@@ -72,6 +72,8 @@ jobs:
             grep -q 'studio-fixture-diploma' "$RUNNER_TEMP/kian-ci-release/sites/$lang/certificates/index.html"
             grep -q 'portfolio-frameworks' "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/studio-fixture-project/index.html"
             grep -q 'Synthetic short card' "$RUNNER_TEMP/kian-ci-release/sites/en/work/index.html"
+            grep -q 'https://example.com/approved-demo' "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/personal-hq/index.html"
+            grep -q 'Approved Demo' "$RUNNER_TEMP/kian-ci-release/sites/en/work/personal-hq/index.html"
             grep -q 'https://manage.kiankhayat.me/' "$RUNNER_TEMP/kian-ci-release/sites/$lang/admin/index.html"
           done
           grep -q 'Approved Studio biography' "$RUNNER_TEMP/kian-ci-release/sites/en/index.html"

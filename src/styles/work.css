@@ -89,3 +89,8 @@
   #page-work .portfolio-card .project-actions .project-link {flex:1 1 124px;}
 }
 @media(prefers-reduced-motion:reduce) {.portfolio-cover-link img {transition:none;}.portfolio-card:hover .portfolio-cover-link img {transform:none;}}
+
+#page-work .portfolio-card .project-tag,.project-detail .project-tag {max-width:100%;overflow-wrap:anywhere;white-space:normal;}
+#page-work .portfolio-card .project-actions>a,.project-detail>.project-actions>a {min-width:0;white-space:normal;}
+#page-work .portfolio-card .project-title a:hover {color:var(--text);text-decoration:underline;text-underline-offset:5px;}
+@media(min-width:901px) and (max-width:1100px) {.nav-links {gap:3px;}.nav-links .nav-link {padding-inline:9px;}}
