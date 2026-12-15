@@ -1,9 +1,14 @@
+---
+import {siteLanguage} from '../data/sites';
+import {ui} from '../data/interface';
+---
 <footer>
 <div class="container footer-inner">
 <div class="footer-logo"><svg aria-hidden="true" class="logo-mark" focusable="false"><use href="#kian-logo"></use></svg>Kian<span style="color:var(--primary)">.</span></div>
 <div class="footer-links">
 <a class="footer-link" href="/" data-nav="home">Home</a>
 <a class="footer-link" href="/work/" data-nav="work">Work</a>
+<a class="footer-link" href="/certificates/" data-nav="certificates" data-no-translate>{ui('certificates',siteLanguage)}</a>
 <a class="footer-link" href="/articles/" data-nav="articles">Articles</a>
 <a class="footer-link" href="/contact/" data-nav="contact">Contact</a>
 <a class="footer-link" href="/privacy/" data-nav="privacy">Privacy</a>

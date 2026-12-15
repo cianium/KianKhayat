@@ -12,8 +12,10 @@ export function projectInput(form,old={}){
  if(!/^[0-9]{1,6}$/.test(orderRaw))throw Error('Invalid order');
  const status=field('status',20,true);if(!projectStatuses.includes(status))throw Error('Invalid project status');
  const title=field('title',180,true),summary=field('summary',12000,true),documentation=field('documentation',40000);
- const tags=field('tags',2000).split(',').map(s=>s.trim()).filter(Boolean);
- if(tags.length>40||tags.some(s=>s.length>80))throw Error('Invalid tags');
+ const list=(key,max=40)=>{const values=field(key,2000).split(',').map(s=>s.trim()).filter(Boolean);if(values.length>max||values.some(s=>s.length>80))throw Error('Invalid '+key);return values};
+ const tags=list('tags');
+ const frameworks=form.has('frameworks')?list('frameworks',20):old.frameworks;
+ const presentation=(previous,suffix='')=>Object.fromEntries(Object.entries({shortSummary:360,coverAlt:300,sourceLabel:60,demoLabel:60,seoTitle:180,seoDescription:320}).map(([key,max])=>[key,form.has(key+suffix)?field(key+suffix,max)||undefined:previous[key]]));
  const githubUrl=link('githubUrl'),liveUrl=link('liveUrl'),featured=form.get('featured')==='1';
  const emoji=field('emoji',24,true),colorA=field('colorA',7,true),colorB=field('colorB',7,true);
  if(![colorA,colorB].every(s=>/^#[0-9a-f]{6}$/i.test(s)))throw Error('Invalid color');
@@ -38,14 +40,14 @@ export function projectInput(form,old={}){
  const translations={...old.translations};
  for(const lang of ['fa','de']){
   const prev=translations[lang]||{},t=field('title_'+lang,180),s=field('summary_'+lang,12000),doc=field('documentation_'+lang,40000);
-  if(!t&&!s&&!doc&&!prev.title){delete translations[lang];continue}
-  translations[lang]={...prev,title:t||title,summary:s||summary,documentation:doc||undefined,
-   tags:JSON.stringify(tags)===JSON.stringify(old.tags)?prev.tags??tags:tags,
-   status:status===old.status?prev.status??localizedStatus[lang][status]:localizedStatus[lang][status],
+  if(!t&&!s&&!doc&&!prev.title&&!Object.values(presentation(prev,'_'+lang)).some(Boolean)&&!field('tags_'+lang,2000)&&!field('status_'+lang,180)){delete translations[lang];continue}
+  translations[lang]={...prev,...presentation(prev,'_'+lang),title:t||title,summary:s||summary,documentation:doc||undefined,
+   tags:form.has('tags_'+lang)&&field('tags_'+lang,2000)?list('tags_'+lang):JSON.stringify(tags)===JSON.stringify(old.tags)?prev.tags??tags:tags,
+   status:form.has('status_'+lang)&&field('status_'+lang,180)?field('status_'+lang,180):status===old.status?prev.status??localizedStatus[lang][status]:localizedStatus[lang][status],
    links:linksFor(prev.links,lang),emoji:emoji===old.emoji?prev.emoji??emoji:emoji,
    colorA:colorA===old.colorA?prev.colorA??colorA:colorA,colorB:colorB===old.colorB?prev.colorB??colorB:colorB};
  }
- return {...old,slug,order:Number(orderRaw),featured,title,summary,documentation:documentation||undefined,tags,status,emoji,colorA,colorB,githubUrl,liveUrl,links:linksFor(old.links,'en'),translations};
+ return {...old,...presentation(old),slug,order:Number(orderRaw),featured,title,summary,documentation:documentation||undefined,tags,frameworks,status,emoji,colorA,colorB,githubUrl,liveUrl,links:linksFor(old.links,'en'),translations};
 }
 export function orderedProjects(catalog){return catalog.list().filter(r=>r.kind==='project').map(r=>catalog.get('project',r.key)).sort((a,b)=>a.data.order-b.data.order||a.key.localeCompare(b.key))}
 export async function prepareCover(bytes){

@@ -46,7 +46,7 @@ def verify(root, staged=False):
         require(h.hexdigest() == info["sha256"], "Checksum mismatch: " + key)
     for lang in ("en", "de", "fa"):
         root = p / "sites" / lang
-        for file in ("index.html", "work/index.html", "articles/index.html", "admin/index.html", "404.html", "robots.txt", "sitemap.xml", "rss.xml"):
+        for file in ("index.html", "work/index.html", "certificates/index.html", "articles/index.html", "admin/index.html", "404.html", "robots.txt", "sitemap.xml", "rss.xml"):
             require((root / file).is_file(), "Missing " + lang + "/" + file)
         for f in root.rglob("*"):
             require(not any(part.startswith(".") for part in f.relative_to(root).parts), "Hidden public file")

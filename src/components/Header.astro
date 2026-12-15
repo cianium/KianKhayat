@@ -1,5 +1,6 @@
 ---
 import {languages, languageURL, siteLanguage} from '../data/sites';
+import {ui} from '../data/interface';
 interface Props {page: string}
 const path = Astro.props.page === '404' ? '/' : Astro.url.pathname;
 const labels = {en: 'English', de: 'Deutsch', fa: 'فارسی'};
@@ -31,6 +32,7 @@ const labels = {en: 'English', de: 'Deutsch', fa: 'فارسی'};
 <div class="nav-links" role="list">
 <a class="nav-link active" href="/" data-nav="home" role="listitem">Home</a>
 <a class="nav-link" href="/work/" data-nav="work" role="listitem">Work</a>
+<a class="nav-link" href="/certificates/" data-nav="certificates" role="listitem" data-no-translate>{ui('certificates',siteLanguage)}</a>
 <a class="nav-link" href="/articles/" data-nav="articles" role="listitem">Articles</a>
 <a class="nav-link" href="/contact/" data-nav="contact" role="listitem">Contact</a>
 </div>
@@ -62,6 +64,7 @@ const labels = {en: 'English', de: 'Deutsch', fa: 'فارسی'};
 <div aria-label="Mobile navigation" class="mobile-menu" id="mobile-menu" role="navigation">
 <a class="nav-link" href="/" data-nav="home">Home</a>
 <a class="nav-link" href="/work/" data-nav="work">Work</a>
+<a class="nav-link" href="/certificates/" data-nav="certificates" data-no-translate>{ui('certificates',siteLanguage)}</a>
 <a class="nav-link" href="/articles/" data-nav="articles">Articles</a>
 <a class="nav-link" href="/contact/" data-nav="contact">Contact</a>
 <a class="nav-link" href="/privacy/" data-nav="privacy">Privacy</a>

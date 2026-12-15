@@ -77,7 +77,7 @@ test('localized résumé control downloads the packaged PDF',async({page,request
   expect((await response.body()).subarray(0,5).toString()).toBe('%PDF-');
 });
 test('certificate timeline, category search, disabled missing download and modal focus trap',async({page})=>{
-  await ready(page,'/work/');await page.locator('[data-tab="certificates"]').click();
+  await ready(page,'/certificates/');
   await expect(page.locator('.cert-card:visible')).toHaveCount(8);
   await page.locator('[data-filter="python"]').click();await expect(page.locator('.cert-card:visible')).toHaveCount(3);
   await page.locator('#cert-search').fill('Essentials 2');await expect(page.locator('.cert-card:visible')).toHaveCount(1);

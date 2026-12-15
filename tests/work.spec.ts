@@ -64,13 +64,13 @@ test('featured selection, thumbnails, detail layouts and accessibility',async({p
 });
 
 async function certificateFixture(page:any,media:object) {
-  await page.route('**/work/',async(route:any)=>{
+  await page.route('**/certificates/',async(route:any)=>{
     const response=await route.fetch();const {document}=parseHTML(await response.text());
     const script=document.getElementById('cert-data')!;const data=JSON.parse(script.textContent!);
     Object.assign(data[0],media);script.textContent=JSON.stringify(data).replace(/</g,'\\u003c');
     await route.fulfill({response,body:document.toString()});
   });
-  await ready(page,'/work/');await page.locator('[data-tab="certificates"]').click();
+  await ready(page,'/certificates/');
   await page.locator('.cert-card').first().click();
 }
 test('certificate image, PDF download, credential link and focus return',async({page})=>{
@@ -91,7 +91,7 @@ test('PDF-only preview and failed-image fallback keep the file reachable',async(
   await expect(page.locator('#cert-modal-img object')).toHaveAttribute('data','/test-certificate.pdf');
   await expect(page.locator('#cert-file-actions a')).toHaveAttribute('href','/test-certificate.pdf');
   await page.keyboard.press('Escape');await expect(page.locator('#cert-modal-img object')).toHaveCount(0);
-  await page.unroute('**/work/');
+  await page.unroute('**/certificates/');
   await certificateFixture(page,{image:'/missing-test-image.png'});
   await expect(page.locator('#cert-modal-img')).toContainText('Preview unavailable');
   await expect(page.locator('#cert-file-actions a')).toHaveAttribute('href','/missing-test-image.png');
@@ -125,5 +125,25 @@ test('verified source and demo buttons remain correct as the project catalog gro
     await ready(page,'http://127.0.0.1:'+port+'/work/barber-shop/');
     await expect(page.locator('h1')).toContainText('Barbershop Cloud');
     await expect(page.locator('.project-detail>.project-cover img')).toHaveAttribute('src',/mw9ybp1f-2way4os6\.png/);
+  }
+});
+
+test('Work and credentials are independent localized pages; framework metadata is visible',async({page})=>{
+  test.setTimeout(90000);
+  for(const [lang,port] of [['en',4322],['de',4323],['fa',4324]] as const){
+    const origin='http://127.0.0.1:'+port;
+    await ready(page,origin+'/work/');
+    await expect(page.locator('#certs-grid')).toHaveCount(0);
+    await expect(page.locator('.portfolio-card .portfolio-stack')).toHaveCount(expectedProjectCount);
+    await expect(page.locator('.portfolio-card').filter({has:page.locator('a[href="/work/personal-hq/"]')}).locator('.portfolio-frameworks')).toContainText('Astro');
+    await page.setViewportSize({width:360,height:800});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await page.locator('.work-hero-meta a[href="/certificates/"]').click();
+    await expect(page).toHaveURL(origin+'/certificates/');
+    await expect(page.locator('html')).toHaveAttribute('lang',lang);
+    await expect(page.locator('#certs-grid')).toBeVisible();
+    await expect(page.locator('.project-card')).toHaveCount(0);
+    await ready(page,origin+'/work/personal-hq/');
+    await expect(page.locator('.project-detail-stack .portfolio-frameworks')).toContainText('Astro');
   }
 });

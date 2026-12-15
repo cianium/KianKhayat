@@ -9,7 +9,7 @@ test('all language sites render content without JavaScript', async ({browser}) =
   const page=await context.newPage();
   await page.route('https://fonts.googleapis.com/**',route=>route.abort());
   for(const {lang,port} of languages) {
-    for(const path of ['/','/work/','/articles/','/contact/','/privacy/','/missing-page/']) {
+    for(const path of ['/','/work/','/certificates/','/articles/','/contact/','/privacy/','/missing-page/']) {
       const response=await page.goto(`http://127.0.0.1:${port}${path}`);
       expect(response?.status()).toBe(path==='/missing-page/'?404:200);
       await expect(page.locator('html')).toHaveAttribute('lang',lang);

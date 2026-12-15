@@ -5,7 +5,7 @@ import {parseHTML, DOMParser} from 'linkedom';
 const sites={en:'https://kiankhayat.me',de:'https://de.kiankhayat.me',fa:'https://fa.kiankhayat.me'};
 const projects=fs.readdirSync('src/content/projects').filter(f=>f.endsWith('.json')).map(f=>JSON.parse(fs.readFileSync(`src/content/projects/${f}`,'utf8'))).sort((a,b)=>a.order-b.order);
 const articles=fs.readdirSync('src/content/articles').filter(f=>f.endsWith('.json')).map(f=>JSON.parse(fs.readFileSync(`src/content/articles/${f}`,'utf8'))).filter(a=>!a.draft).sort((a,b)=>a.order-b.order);
-const paths=['/','/work/','/articles/','/contact/','/privacy/',...projects.map(project=>`/work/${project.slug}/`),...articles.map(article=>`/articles/${article.slug}/`)];
+const paths=['/','/work/','/certificates/','/articles/','/contact/','/privacy/',...projects.map(project=>`/work/${project.slug}/`),...articles.map(article=>`/articles/${article.slug}/`)];
 const studio=JSON.parse(fs.readFileSync('src/data/studio-public.json','utf8'));
 const migrated=article=>{const target=studio.active&&article&&studio.legacyRedirects?.[article.slug];return target?'https://blog.kiankhayat.me/'+encodeURIComponent(target.language)+'/'+encodeURIComponent(target.slug)+'/':undefined};
 const dictionaries=JSON.parse(fs.readFileSync('src/data/translations.json','utf8'));

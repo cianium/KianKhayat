@@ -1,5 +1,13 @@
 import type {Language} from './sites';
 const labels = {
+  projects: {en:'Projects',de:'Projekte',fa:'پروژه‌ها'},
+  certificates: {en:'Certificates',de:'Zertifikate',fa:'مدارک'},
+  credentialsEyebrow: {en:'Learning & credentials',de:'Weiterbildung & Nachweise',fa:'یادگیری و مدارک'},
+  credentialsIntro: {en:'Explore my certificates and learning milestones.',de:'Meine Zertifikate und Lernfortschritte.',fa:'مدارک و دستاوردهای آموزشی من را ببینید.'},
+  frameworks: {en:'Frameworks & libraries',de:'Frameworks & Bibliotheken',fa:'فریم‌ورک‌ها و کتابخانه‌ها'},
+  noFramework: {en:'No framework listed',de:'Kein Framework angegeben',fa:'فریم‌ورک ثبت نشده است'},
+  overview: {en:'Overview',de:'Überblick',fa:'معرفی پروژه'},
+  noProjects: {en:'No projects published yet.',de:'Noch keine Projekte veröffentlicht.',fa:'هنوز پروژه‌ای منتشر نشده است.'},
   featured: {en:'Featured',de:'Im Fokus',fa:'برگزیده‌ها'},
   details: {en:'Project details',de:'Projektdetails',fa:'جزئیات پروژه'},
   documentation: {en:'Documentation',de:'Dokumentation',fa:'مستندات'},

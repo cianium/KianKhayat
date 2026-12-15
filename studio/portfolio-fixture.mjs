@@ -15,7 +15,7 @@ try{
  store.catalog.replaceProfileMedia('light',img,profile.revision,'ci');
  const archived=store.catalog.get('project','nightwalker-hub');
  store.catalog.save('project',archived.key,archived.data,'archived',archived.revision,'ci');
- const key='studio-fixture-project',data={slug:key,order:99,featured:true,title:'Studio fixture project',summary:'Synthetic release integration project',tags:['Astro'],status:'Planned',emoji:'🌐',colorA:'#DDB967',colorB:'#B08940',links:[],translations:{de:{title:'Studio-Testprojekt',summary:'Synthetisches Testprojekt',tags:['Astro'],status:'Geplant',links:[]},fa:{title:'پروژه آزمایشی استودیو',summary:'پروژه آزمایشی انتشار',tags:['Astro'],status:'برنامه‌ریزی شده',links:[]}}};
+ const key='studio-fixture-project',data={slug:key,order:99,featured:true,title:'Studio fixture project',summary:'Synthetic release integration project',shortSummary:'Synthetic short card',frameworks:['Astro'],tags:['Astro'],status:'Planned',emoji:'🌐',colorA:'#DDB967',colorB:'#B08940',links:[],translations:{de:{title:'Studio-Testprojekt',summary:'Synthetisches Testprojekt',tags:['Astro'],status:'Geplant',links:[]},fa:{title:'پروژه آزمایشی استودیو',summary:'پروژه آزمایشی انتشار',tags:['Astro'],status:'برنامه‌ریزی شده',links:[]}}};
  store.catalog.save('project',key,data,'draft',0,'ci');
  store.catalog.replaceProjectCover(key,img,1,'ci');
  const cert='studio-fixture-diploma';

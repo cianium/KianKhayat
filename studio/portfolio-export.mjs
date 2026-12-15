@@ -77,7 +77,7 @@ export async function exportPortfolio(store,id,directory){
    write('public/Kian-Khayat-CV.pdf',bytes);pdfs.push('public/Kian-Khayat-CV.pdf');
   }
   for(const [records,folder,keys] of [
-   [p.projects,'projects',['slug','order','featured','title','summary','tags','status','emoji','colorA','colorB','links','liveUrl','githubUrl','documentation','thumbnail']],
+   [p.projects,'projects',['slug','order','featured','title','summary','tags','status','emoji','colorA','colorB','links','liveUrl','githubUrl','documentation','thumbnail','frameworks','shortSummary','coverAlt','sourceLabel','demoLabel','seoTitle','seoDescription']],
    [p.certificates,'certificates',['slug','order','featured','name','issuer','date','category','description','emoji','image','pdf','credentialUrl']],
    [p.featured,'featured',['slug','order','title','summary','url','image','emoji','published']]
   ]){

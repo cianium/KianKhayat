@@ -75,3 +75,27 @@ test('editing imported project preserves translated metadata, custom link labels
   f.set('liveUrl','http://example.com');assert.throws(()=>projectInput(f,old),/Invalid URL/);
  }finally{db.close()}
 });
+
+test('project presentation fields are localized, bounded and preserved on legacy saves',()=>{
+ const f=form();
+ f.set('frameworks','React 19, Astro');
+ f.set('shortSummary','Short English card');
+ f.set('shortSummary_fa','خلاصه کارت');
+ f.set('coverAlt_fa','تصویر پروژه');
+ f.set('sourceLabel_fa','کد پروژه');
+ f.set('seoDescription_de','Eine Beschreibung');
+ f.set('title_de','Projekt');
+ f.set('tags_fa','فناوری, React 19');
+ const d=projectInput(f);
+ assert.deepEqual(d.frameworks,['React 19','Astro']);
+ assert.equal(d.shortSummary,'Short English card');
+ assert.equal(d.translations.fa.shortSummary,'خلاصه کارت');
+ assert.equal(d.translations.fa.coverAlt,'تصویر پروژه');
+ assert.equal(d.translations.fa.sourceLabel,'کد پروژه');
+ assert.equal(d.translations.de.seoDescription,'Eine Beschreibung');
+ assert.deepEqual(d.translations.fa.tags,['فناوری','React 19']);
+ const preserved=projectInput(form(),d);
+ assert.deepEqual(preserved.frameworks,d.frameworks);
+ assert.equal(preserved.translations.fa.shortSummary,d.translations.fa.shortSummary);
+ f.set('shortSummary','x'.repeat(361));assert.throws(()=>projectInput(f));
+});

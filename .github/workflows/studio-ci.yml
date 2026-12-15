@@ -69,7 +69,9 @@ jobs:
           for lang in en de fa; do
             test -f "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/studio-fixture-project/index.html"
             test ! -e "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/nightwalker-hub"
-            grep -q 'studio-fixture-diploma' "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/index.html"
+            grep -q 'studio-fixture-diploma' "$RUNNER_TEMP/kian-ci-release/sites/$lang/certificates/index.html"
+            grep -q 'portfolio-frameworks' "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/studio-fixture-project/index.html"
+            grep -q 'Synthetic short card' "$RUNNER_TEMP/kian-ci-release/sites/en/work/index.html"
             grep -q 'https://manage.kiankhayat.me/' "$RUNNER_TEMP/kian-ci-release/sites/$lang/admin/index.html"
           done
           grep -q 'Approved Studio biography' "$RUNNER_TEMP/kian-ci-release/sites/en/index.html"
