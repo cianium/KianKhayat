@@ -1,0 +1,36 @@
+services:
+  studio:
+    image: ${STUDIO_IMAGE:-kian-studio:local}
+    build:
+      context: ..
+      dockerfile: studio/Dockerfile
+    restart: unless-stopped
+    init: true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    env_file: ${STUDIO_ENV_FILE:-.env}
+    ports:
+      - "127.0.0.1:8085:8080"
+    volumes:
+      - studio-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    healthcheck:
+      test: ["CMD", "node", "/app/healthcheck.mjs"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  studio-data:

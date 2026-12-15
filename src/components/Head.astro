@@ -1,11 +1,13 @@
 ---
 import {languages, languageURL, siteLanguage, siteOrigin} from '../data/sites';
 import {seo, type Page} from '../data/seo';
+import {legacyJournalURL} from '../data/studio-public';
 interface Props {page: string; title?: string; description?: string; image?: string; article?: {headline:string;publishedAt?:string;categories:string[];language?:string;updatedAt?:string}}
 const page = Astro.props.page as Page;
 const title=Astro.props.title ?? seo[page][0];
 const description=Astro.props.description ?? seo[page][1];
-const canonical = languageURL(Astro.props.article ? (languages.find(lang=>lang===Astro.props.article?.language?.split('-')[0])||'en') : siteLanguage, Astro.url.pathname);
+const migrated=Astro.props.article?legacyJournalURL(Astro.url.pathname.split('/').filter(Boolean).at(-1)||''):undefined;
+const canonical = migrated ?? languageURL(Astro.props.article ? (languages.find(lang=>lang===Astro.props.article?.language?.split('-')[0])||'en') : siteLanguage, Astro.url.pathname);
 const image = new URL(Astro.props.image || '/photo.jpg',siteOrigin).href;
 const article=Astro.props.article;
 const noindex=page==='404'||Astro.props.page==='admin';

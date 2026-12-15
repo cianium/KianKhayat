@@ -3,7 +3,8 @@ import {localized} from "../data/localized";
 import {getCollection} from 'astro:content';
 const months:Record<string,number>={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
 const dateValue=(s:string)=>{const [month,year]=s.split(' ');return Number(year)*12+months[month]};
-const certs=(await getCollection('certificates')).sort((a,b)=>dateValue(a.data.date)-dateValue(b.data.date));
+import {studioPublic} from '../data/studio-public';
+const certs=(await getCollection('certificates')).sort((a,b)=>studioPublic.active?a.data.order-b.data.order||a.data.slug.localeCompare(b.data.slug):dateValue(a.data.date)-dateValue(b.data.date));
 const labels:Record<string,string>={goethe:'🇩🇪 Goethe',python:'🐍 Python',linux:'🐧 Linux',web:'🌐 Web Dev'};
 ---
 {certs.map(({data:c},i)=><>

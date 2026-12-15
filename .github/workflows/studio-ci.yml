@@ -1,0 +1,88 @@
+name: Studio CI
+on:
+  push:
+    paths:
+      - 'studio/**'
+      - 'src/**'
+      - 'public/**'
+      - 'scripts/**'
+      - 'package*.json'
+      - '.dockerignore'
+      - '.github/workflows/studio-ci.yml'
+  pull_request:
+    paths:
+      - 'studio/**'
+      - 'src/**'
+      - 'public/**'
+      - 'scripts/**'
+      - 'package*.json'
+      - '.dockerignore'
+      - '.github/workflows/studio-ci.yml'
+permissions:
+  contents: read
+jobs:
+  studio:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Validate release scripts
+        run: |
+          bash -n studio/deploy/vps.sh
+          bash -n studio/deploy/portfolio-switch.sh
+          node --test studio/deploy/*.test.mjs
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=moderate
+      - name: Install video validation tools
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: node --test studio/*.test.mjs
+      - run: cp studio/.env.example studio/.env && docker compose -f studio/compose.yaml config --quiet
+      - run: docker build -t studio-ci -f studio/Dockerfile .
+      - name: Runtime container smoke and private backup
+        run: |
+          set -Eeuo pipefail
+          docker run -d --name studio-runtime-check --read-only --cap-drop ALL --security-opt no-new-privileges --memory 512m --cpus 1 --pids-limit 128 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m --tmpfs /data:rw,nosuid,nodev,size=64m,uid=1000,gid=1000,mode=0700 -e GOOGLE_CLIENT_ID=fixture -e GOOGLE_CLIENT_SECRET=fixture -e GOOGLE_OWNER_EMAIL=fixture@gmail.com studio-ci
+          trap 'docker logs studio-runtime-check; docker rm -f studio-runtime-check' EXIT
+          ready=0
+          for i in $(seq 1 30); do
+            if docker exec studio-runtime-check node /app/healthcheck.mjs; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          docker exec studio-runtime-check node /app/healthcheck.mjs --full
+          docker exec studio-runtime-check ffprobe -version
+          docker exec studio-runtime-check node /app/backup.mjs create /data/ci-backup
+          docker exec studio-runtime-check node /app/backup.mjs verify /data/ci-backup
+          docker exec studio-runtime-check node /app/backup.mjs restore /data/ci-backup /data/ci-restored.sqlite
+          docker stats --no-stream studio-runtime-check
+      - run: npx playwright install --with-deps chromium
+      - run: node studio/browser-check.mjs
+      - name: Build approved snapshot in isolated workspace
+        run: |
+          node studio/portfolio-fixture.mjs "$RUNNER_TEMP/kian-ci-bundle"
+          node studio/portfolio-build.mjs "$RUNNER_TEMP/kian-ci-bundle" "$RUNNER_TEMP/kian-ci-release"
+          python3 studio/deploy/verify-release.py "$RUNNER_TEMP/kian-ci-release"
+          for lang in en de fa; do
+            test -f "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/studio-fixture-project/index.html"
+            test ! -e "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/nightwalker-hub"
+            grep -q 'studio-fixture-diploma' "$RUNNER_TEMP/kian-ci-release/sites/$lang/work/index.html"
+            grep -q 'https://manage.kiankhayat.me/' "$RUNNER_TEMP/kian-ci-release/sites/$lang/admin/index.html"
+          done
+          grep -q 'Approved Studio biography' "$RUNNER_TEMP/kian-ci-release/sites/en/index.html"
+          grep -q 'https://blog.kiankhayat.me/en/public-studio-fixture/' "$RUNNER_TEMP/kian-ci-release/sites/en/articles/index.html"
+          grep -q 'return 301 https://blog.kiankhayat.me/en/learning-german-as-a-developer-a-systems-approach/' "$RUNNER_TEMP/kian-ci-release/legacy-redirects.conf"
+          ! grep -q 'python-is-not-just-a-language' "$RUNNER_TEMP/kian-ci-release/legacy-redirects.conf"
+          ! grep -R -F 'PRIVATE_FIXTURE_SECRET' "$RUNNER_TEMP/kian-ci-release/sites"
+          printf '\nmodified\n' >> "$RUNNER_TEMP/kian-ci-release/sites/en/index.html"
+          if python3 studio/deploy/verify-release.py "$RUNNER_TEMP/kian-ci-release"; then echo 'Tampered build unexpectedly accepted'; exit 1; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: studio-browser-screenshots
+          path: studio-test-results/
+          if-no-files-found: ignore
+          retention-days: 7

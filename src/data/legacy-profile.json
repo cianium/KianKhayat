@@ -1,0 +1,35 @@
+{
+  "names": {
+    "en": "Kian Khayat",
+    "de": "Kian Khayat",
+    "fa": "کیان خیاط"
+  },
+  "bio": {
+    "en": "I build intelligent systems and study the craft of software engineering with full discipline. Somewhere between code and curiosity, I'm constructing the foundation for a career at the frontier of AI.",
+    "de": "Ich baue intelligente Systeme und studiere das Handwerk der Softwareentwicklung mit voller Disziplin. Irgendwo zwischen Code und Neugier lege ich das Fundament für eine Karriere an der Spitze der KI.",
+    "fa": "من سیستم‌های هوشمند می‌سازم و با نظم کامل، هنر مهندسی نرم‌افزار را می‌آموزم. جایی میان کد و کنجکاوی، پایه‌های مسیری حرفه‌ای در خط مقدم هوش مصنوعی را می‌سازم."
+  },
+  "focus": {
+    "en": "Currently focused on: Python mastery, AI fundamentals & German B2",
+    "de": "Aktueller Fokus: Python meistern, KI-Grundlagen & Deutsch B2",
+    "fa": "تمرکز فعلی: تسلط بر پایتون، مبانی هوش مصنوعی و زبان آلمانی سطح B2"
+  },
+  "location": {
+    "en": "Iran · Building in public",
+    "de": "Iran · Öffentlich am Bauen",
+    "fa": "ایران · ساختن در ملأ عام"
+  },
+  "socials": {
+    "GitHub profile": "https://github.com/cianium",
+    "Instagram profile": "https://instagram.com/empersiian",
+    "WhatsApp contact": "https://wa.me/989051017028",
+    "X profile": "https://x.com/empersiian",
+    "LinkedIn profile": "https://www.linkedin.com/in/kian-khayat-5a41b4439?utm_source=share_via&utm_content=profile&utm_medium=member_android"
+  },
+  "portraits": {
+    "light": "src/assets/originals/15793.jpg",
+    "dark": "src/assets/originals/123.png",
+    "original": "src/assets/originals/photo.jpg"
+  },
+  "resume": "public/Kian-Khayat-CV.pdf"
+}

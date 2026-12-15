@@ -3,6 +3,9 @@ import Layout from "../layouts/Layout.astro";
 import Articles from "../components/Articles.astro";
 import {ui} from '../data/interface';
 import {siteLanguage} from '../data/sites';
+import {studioPublic,journalURL} from '../data/studio-public';
+const journalLabels={en:['Latest from the Journal','Explore the blog'],de:['Neues aus dem Journal','Zum Blog'],fa:['تازه‌ترین نوشته‌های ژورنال','مشاهده بلاگ']}[siteLanguage];
+const posts=studioPublic.articles.filter(a=>a.language===siteLanguage).slice(0,9);
 ---
 <Layout page="articles">
 <main class="page active" id="page-articles">
@@ -14,6 +17,7 @@ import {siteLanguage} from '../data/sites';
 <p class="section-desc">Long-form essays exploring AI, language acquisition, software engineering, and discipline.</p>
 <a class="feed-link project-link" href="/rss.xml" data-no-translate>{ui('feed',siteLanguage)}</a>
 </div>
+{studioPublic.active && <section class="section-sm" data-no-translate aria-labelledby="journal-latest"><h2 id="journal-latest">{journalLabels[0]}</h2><a class="project-link feed-link" href={`${journalURL}/?ui=${siteLanguage}`}>{journalLabels[1]} ↗</a><div class="articles-list">{posts.map(a=><article class="article-card" lang={a.language} dir={siteLanguage==="fa"?"rtl":"ltr"}><div class="article-main"><h3><a href={`${journalURL}/${encodeURIComponent(a.language)}/${encodeURIComponent(a.slug)}/`}>{a.title}</a></h3><p class="article-summary">{a.summary}</p></div></article>)}</div></section>}
 <div class="articles-list stagger" id="articles-list"><Articles /></div>
 </div>
 </div>

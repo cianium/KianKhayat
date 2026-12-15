@@ -1,0 +1,47 @@
+name: Dependency patch candidate
+on:
+  push:
+    branches:
+      - feature/v10-kian-studio
+    paths:
+      - '.github/workflows/dependency-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Resolve candidate lockfile (no write credentials)
+        run: |
+          cp package-lock.json /tmp/original-lock.json
+          npm pkg set dependencies.astro=7.4.7 devDependencies.linkedom=0.18.14 overrides.css-what=8.1.0
+          npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+          node --input-type=module -e "import fs from 'node:fs'; const before=JSON.parse(fs.readFileSync('/tmp/original-lock.json')),after=JSON.parse(fs.readFileSync('package-lock.json')); const changes=Object.fromEntries(Object.entries(after.packages).filter(([k,v])=>JSON.stringify(before.packages[k])!==JSON.stringify(v))); const removed=Object.keys(before.packages).filter(k=>!(k in after.packages)); console.log('LOCK_PATCH '+JSON.stringify({name:after.name,version:after.version,lockfileVersion:after.lockfileVersion,requires:after.requires,changes,removed})); console.log('PACKAGE_PATCH '+JSON.stringify(JSON.parse(fs.readFileSync('package.json'))));"
+      - name: Install and verify candidate
+        run: |
+          npm ci
+          npm audit --audit-level=moderate
+          npm run check:cms
+          npm run check:projects
+          npm run test:security
+          npm run test:editorial
+          node --test studio/*.test.mjs
+          npm run build
+          npm run check:seo
+          npm run check:articles
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: dependency-candidate-lock
+          path: |
+            package.json
+            package-lock.json
+          retention-days: 7

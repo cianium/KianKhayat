@@ -1,0 +1,5 @@
+# Place once in Nginx http context, only after reviewing existing zones.
+limit_req_zone $binary_remote_addr zone=kian_oauth:1m rate=5r/m;
+limit_req_zone $binary_remote_addr zone=kian_manage:2m rate=5r/s;
+limit_req_zone $binary_remote_addr zone=kian_blog:2m rate=15r/s;
+limit_req_status 429;

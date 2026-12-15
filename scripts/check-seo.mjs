@@ -6,6 +6,8 @@ const sites={en:'https://kiankhayat.me',de:'https://de.kiankhayat.me',fa:'https:
 const projects=fs.readdirSync('src/content/projects').filter(f=>f.endsWith('.json')).map(f=>JSON.parse(fs.readFileSync(`src/content/projects/${f}`,'utf8'))).sort((a,b)=>a.order-b.order);
 const articles=fs.readdirSync('src/content/articles').filter(f=>f.endsWith('.json')).map(f=>JSON.parse(fs.readFileSync(`src/content/articles/${f}`,'utf8'))).filter(a=>!a.draft).sort((a,b)=>a.order-b.order);
 const paths=['/','/work/','/articles/','/contact/','/privacy/',...projects.map(project=>`/work/${project.slug}/`),...articles.map(article=>`/articles/${article.slug}/`)];
+const studio=JSON.parse(fs.readFileSync('src/data/studio-public.json','utf8'));
+const migrated=article=>{const target=studio.active&&article&&studio.legacyRedirects?.[article.slug];return target?'https://blog.kiankhayat.me/'+encodeURIComponent(target.language)+'/'+encodeURIComponent(target.slug)+'/':undefined};
 const dictionaries=JSON.parse(fs.readFileSync('src/data/translations.json','utf8'));
 const read=(lang,file)=>fs.readFileSync(`dist/${lang}/${file}`,'utf8');
 const doc=(lang,path)=>parseHTML(read(lang,path==='/'?'index.html':path.slice(1)+'index.html')).document;
@@ -24,7 +26,7 @@ for(const [lang,origin] of Object.entries(sites)) {
   const titles=new Set();
   for(const path of paths) {
     const article=articles.find(a=>path===`/articles/${a.slug}/`);
-    const document=doc(lang,path),canonical=(article?(sites[(article.language||'en').split('-')[0]]||sites.en):origin)+path;
+    const document=doc(lang,path),canonical=migrated(article)??((article?(sites[(article.language||'en').split('-')[0]]||sites.en):origin)+path);
     assert.equal(document.documentElement.lang,lang);
     assert.equal(document.documentElement.dir,lang==='fa'?'rtl':'ltr');
     assert.equal(document.querySelectorAll('h1').length,1);
@@ -63,7 +65,7 @@ for(const [lang,origin] of Object.entries(sites)) {
     pages++;
   }
   const sitemap=new DOMParser().parseFromString(read(lang,'sitemap.xml'),'text/xml');
-  const sitemapPaths=paths.filter(path=>{const article=articles.find(a=>path===`/articles/${a.slug}/`);return !article||(sites[(article.language||'en').split('-')[0]]||sites.en)===origin});
+  const sitemapPaths=paths.filter(path=>{const article=articles.find(a=>path===`/articles/${a.slug}/`);return !article||(!migrated(article)&&(sites[(article.language||'en').split('-')[0]]||sites.en)===origin)});
   assert.deepEqual([...sitemap.querySelectorAll('loc')].map(el=>el.textContent),sitemapPaths.map(path=>origin+path));
   for(const [index,url] of [...sitemap.querySelectorAll('url')].entries()) {
     assert.equal(url.getElementsByTagName('xhtml:link').length,articles.some(a=>sitemapPaths[index]===`/articles/${a.slug}/`)?0:4);

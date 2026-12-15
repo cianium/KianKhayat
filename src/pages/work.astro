@@ -2,6 +2,9 @@
 import Layout from "../layouts/Layout.astro";
 import Projects from "../components/Projects.astro";
 import Certificates from "../components/Certificates.astro";
+import {getCollection} from "astro:content";
+import {studioPublic} from "../data/studio-public";
+const extraCategories=studioPublic.active?[...new Set((await getCollection("certificates")).map(c=>c.data.category))].filter(c=>!["goethe","python","linux","web","all"].includes(c)):[];
 ---
 <Layout page="work">
 <main class="page active" id="page-work">
@@ -37,6 +40,7 @@ import Certificates from "../components/Certificates.astro";
 <button aria-pressed="false" class="cert-filter-btn" data-filter="python">🐍 Python</button>
 <button aria-pressed="false" class="cert-filter-btn" data-filter="linux">🐧 Linux</button>
 <button aria-pressed="false" class="cert-filter-btn" data-filter="web">🌐 Web Dev</button>
+{extraCategories.map(category=><button aria-pressed="false" class="cert-filter-btn" data-filter={category} data-no-translate>{category}</button>)}
 </div>
 <div class="cert-timeline stagger" id="certs-grid"><Certificates /></div>
 </div>
