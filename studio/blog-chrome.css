@@ -28,3 +28,7 @@ body[data-page=articles]{display:flex;flex-direction:column;min-height:100vh;pad
 .journal-shared-chrome[lang=fa]{--font-tight:'Inter Tight','Vazirmatn',sans-serif;--font-body:'Inter','Vazirmatn',sans-serif;font-family:var(--font-body)}
 .journal-detail article[lang=fa]{font-family:'Inter','Vazirmatn',sans-serif}
 .journal-detail article[dir=rtl] h1{letter-spacing:0;line-height:1.45}
+
+/* Apply foreground and background theme tokens atomically; avoid mixed-palette frames. */
+body[data-page=articles],body[data-page=articles] .nav,body[data-page=articles] .nav-link,body[data-page=articles] .lang-btn,body[data-page=articles] .footer-link{transition-property:transform,box-shadow}
+body[data-page=articles]{background:var(--bg);color:var(--text);transition:none}
