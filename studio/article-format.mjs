@@ -1,8 +1,8 @@
 import sanitizeHtml from 'sanitize-html';
 import {esc} from './core.mjs';
 export const formats=['plain','markdown','html'];
-export const assetPattern=/^\/article-media\/([1-9][0-9]{0,11})\/([a-f0-9]{64})\.webp$/;
-const validAsset=(src,id)=>{const m=String(src||'').match(assetPattern);return m&&Number(m[1])===Number(id)};
+export const assetPattern=/^\/article-media\/([1-9][0-9]{0,11})\/([a-f0-9]{64})\.(webp|mp4)$/;
+const validAsset=(src,id,ext)=>{const m=String(src||'').match(assetPattern);return m&&Number(m[1])===Number(id)&&(!ext||m[3]===ext)};
 const safeHref=url=>typeof url==='string'&&!/[\u0000-\u0020\\]/.test(url)&&(/^(https?:\/\/|mailto:|#)/i.test(url)||/^\/(?!\/)/.test(url));
 function inline(source){
  const pattern=/\x60([^\x60]+)\x60|!\[([^\]\n]*)\]\(([^)\s]+)\)|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|~~([^~\n]+)~~/g;
@@ -50,20 +50,21 @@ export function articleHTML(a){
  if(a.format==='plain'||!a.format)return esc(source).split(/\n\s*\n/).map(p=>'<p>'+p+'</p>').join('');
  const html=a.format==='markdown'?markdownHTML(source):source;
  return sanitizeHtml(html,{
-  allowedTags:['p','h2','h3','h4','h5','h6','blockquote','ul','ol','li','strong','em','b','i','u','s','del','code','pre','br','hr','a','img','div','table','thead','tbody','tr','th','td','caption','sup','sub'],
-  allowedAttributes:{a:['href','title','rel'],img:['src','alt','loading'],code:['class'],div:['class'],th:['scope'],ol:['start']},
+  allowedTags:['p','h2','h3','h4','h5','h6','blockquote','ul','ol','li','strong','em','b','i','u','s','del','code','pre','br','hr','a','img','video','div','table','thead','tbody','tr','th','td','caption','sup','sub'],
+  allowedAttributes:{a:['href','title','rel'],img:['src','alt','loading'],video:['src','controls','playsinline','preload','aria-label'],code:['class'],div:['class'],th:['scope'],ol:['start']},
   allowedClasses:{code:[/^language-[a-z0-9-]+$/],div:['article-ref']},
   allowedSchemes:['https','http','mailto'],allowProtocolRelative:false,
   transformTags:{
    a:(_tag,attrs)=>({tagName:'a',attribs:{...(safeHref(attrs.href)?{href:attrs.href}:{}),...(attrs.title?{title:attrs.title}:{}),rel:'noopener noreferrer'}}),
-   img:(_tag,attrs)=>validAsset(attrs.src,a.id)?{tagName:'img',attribs:{src:attrs.src,alt:attrs.alt||'',loading:'lazy'}}:{tagName:'span',attribs:{}}
+   img:(_tag,attrs)=>validAsset(attrs.src,a.id,'webp')?{tagName:'img',attribs:{src:attrs.src,alt:attrs.alt||'',loading:'lazy'}}:{tagName:'span',attribs:{}},
+   video:(_tag,attrs)=>validAsset(attrs.src,a.id,'mp4')?{tagName:'video',attribs:{src:attrs.src,controls:'',playsinline:'',preload:'none','aria-label':String(attrs['aria-label']||'Video').slice(0,300)}}:{tagName:'span',attribs:{}}
   }
  });
 }
 export function referencedAssets(a){
  const refs=new Set();
- if(validAsset(a.cover,a.id))refs.add(a.cover);
- for(const m of articleHTML(a).matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g))if(validAsset(m[1],a.id))refs.add(m[1]);
+ for(const key of ['cover','cover_mobile','cover_social','cover_video'])if(validAsset(a[key],a.id))refs.add(a[key]);
+ for(const m of articleHTML(a).matchAll(/<(?:img|video)\b[^>]*\bsrc="([^"]+)"/g))if(validAsset(m[1],a.id))refs.add(m[1]);
  return refs;
 }
 export function readingMinutes(a){

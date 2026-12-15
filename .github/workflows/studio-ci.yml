@@ -37,6 +37,8 @@ jobs:
           node --test studio/deploy/*.test.mjs
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=moderate
+      - name: Install video validation tools
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: node --test studio/*.test.mjs
       - run: cp studio/.env.example studio/.env && docker compose -f studio/compose.yaml config --quiet
       - run: docker build -t studio-ci -f studio/Dockerfile .
@@ -52,6 +54,7 @@ jobs:
           done
           test "$ready" = 1
           docker exec studio-runtime-check node /app/healthcheck.mjs --full
+          docker exec studio-runtime-check ffprobe -version
           docker exec studio-runtime-check node /app/backup.mjs create /data/ci-backup
           docker exec studio-runtime-check node /app/backup.mjs verify /data/ci-backup
           docker exec studio-runtime-check node /app/backup.mjs restore /data/ci-backup /data/ci-restored.sqlite

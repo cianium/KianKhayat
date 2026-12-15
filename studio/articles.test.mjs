@@ -62,7 +62,7 @@ test('article HTTP preview and autosave require owner and CSRF; public assets on
   const f=form();f.set('csrf',csrf);
   assert.equal((await post('/articles/preview',f)).status,200);assert.equal(db.list().length,0);
   assert.equal((await post('/articles/new',f)).status,303);const id=db.list()[0].id;
-  f.set('revision','1');f.set('title','Private autosave');assert.equal((await post('/articles/'+id+'/autosave',f)).status,200);assert.equal(db.find(id).title,'Test article');
+  f.set('revision','1');f.set('title','Private autosave');const autosaved=await post('/articles/'+id+'/autosave',f);assert.equal(autosaved.status,200);f.set('workspace_token',JSON.parse(autosaved.body.toString()).token);assert.equal(db.find(id).title,'Test article');
   const bytes=await sharp({create:{width:32,height:16,channels:3,background:'#557755'}}).png().toBuffer();
   const upload=await request('/articles/'+id+'/assets',{method:'POST',headers:{Cookie:cookie,Origin:'https://manage.kiankhayat.me','X-Studio-CSRF':csrf,'X-Studio-Revision':'1','Content-Type':'application/octet-stream'},body:bytes});
   assert.equal(upload.status,200);const asset=JSON.parse(upload.body).path;
@@ -71,7 +71,7 @@ test('article HTTP preview and autosave require owner and CSRF; public assets on
   assert.equal((await post('/articles/'+id,f)).status,303);
   const article=await blog('/en/test-article/');assert.equal(article.status,200);assert.match(article.body.toString(),/<title>SEO title/);assert.match(article.body.toString(),/<img/);
   assert.equal((await blog(asset)).status,200);
-  f.set('title','Private change');f.set('revision','2');assert.equal((await post('/articles/'+id+'/autosave',f)).status,200);
+  f.set('title','Private change');f.set('revision','2');f.set('workspace_token','');assert.equal((await post('/articles/'+id+'/autosave',f)).status,200);
   assert.equal(db.find(id).title,'Published');
   f.set('csrf','wrong');assert.equal((await post('/articles/'+id+'/autosave',f)).status,403);
  }finally{await new Promise(r=>server.close(r));db.close()}
@@ -93,4 +93,23 @@ test('writer conversion is private and sanitized, explicit workspace save does n
   const workspace=await post('/articles/'+id+'/workspace',data);
   assert.equal(workspace.status,303);assert.equal(db.find(id).status,'published');assert.equal(db.find(id).title,'Test article');assert.equal(db.workspace(id).data.title,'Private updated title');
  }finally{await new Promise(r=>server.close(r));db.close()}
+});
+
+test('workspace compare-and-set prevents silent overwrite by another browser tab',()=>{
+ const db=openStore(':memory:');
+ try{
+  const a=editorialInput(form()),id=db.save(a);
+  const first=db.saveWorkspace(id,{...a,title:'Tab one'},1,'');
+  assert.match(first,/^[a-f0-9-]{36}$/);
+  assert.throws(()=>db.saveWorkspace(id,{...a,title:'Tab two'},1,''),/Workspace conflict/);
+  assert.throws(()=>db.save(a,id,1,'owner',''),/Workspace conflict/);
+  assert.throws(()=>db.discardWorkspace(id,1,''),/Workspace conflict/);
+  const second=db.saveWorkspace(id,{...a,title:'Tab one updated'},1,first);
+  assert.notEqual(first,second);
+  assert.throws(()=>db.save(a,id,1,'owner',first),/Workspace conflict/);
+  assert.equal(db.workspace(id).data.title,'Tab one updated');
+  db.save({...a,title:'Final'},id,1,'owner',second);
+  assert.equal(db.workspace(id),undefined);
+  assert.equal(db.find(id).title,'Final');
+ }finally{db.close()}
 });

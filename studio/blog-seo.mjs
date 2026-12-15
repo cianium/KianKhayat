@@ -12,7 +12,7 @@ export function publicationDate(a){
 }
 export const modifiedDate=a=>preciseDate(a.updated_at)||preciseDate(a.original_updated_at)||publicationDate(a);
 export function articleImage(a){
- return a?.cover&&assetPattern.test(a.cover)&&a.cover.startsWith('/article-media/'+a.id+'/')?BLOG+a.cover:undefined;
+ const path=a?.cover_social||a?.cover;return path&&path.endsWith('.webp')&&assetPattern.test(path)&&path.startsWith('/article-media/'+a.id+'/')?BLOG+path:undefined;
 }
 const jsonScript=value=>'<script type="application/ld+json">'+JSON.stringify(value).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')+'</script>';
 const meta=(property,value,attr='property')=>value?'<meta '+attr+'="'+property+'" content="'+esc(value)+'">':'';
@@ -24,7 +24,7 @@ export function socialMetadata({title,description,canonical,language,article}){
   {'@type':'Person','@id':authorId,name:'Kian Khayat',url:'https://kiankhayat.me/'},
   ...(article?[{'@type':'BlogPosting','@id':canonical+'#article',url:canonical,headline:article.title,description,inLanguage:article.language,mainEntityOfPage:{'@type':'WebPage','@id':canonical},author:{'@id':authorId},publisher:{'@id':authorId},isPartOf:{'@id':websiteId},...(published?{datePublished:published}:{}),...(modified?{dateModified:modified}:{}),...(image?{image:[image]}:{}),...(article.category?{articleSection:article.category}:{}),...(article.tags?{keywords:article.tags}:{})}]:[{'@type':'CollectionPage','@id':canonical+'#webpage',url:canonical,name:title,description,inLanguage:language,isPartOf:{'@id':websiteId}}])
  ]};
- return meta('og:site_name','Kian Journal')+meta('og:type',article?'article':'website')+meta('og:title',title)+meta('og:description',description)+meta('og:url',canonical)+meta('og:image',image)+meta('og:image:alt',image?article.cover_alt:'')+meta('article:published_time',published)+meta('article:modified_time',modified)+meta('twitter:card',image?'summary_large_image':'summary','name')+meta('twitter:title',title,'name')+meta('twitter:description',description,'name')+meta('twitter:image',image,'name')+meta('twitter:image:alt',image?article.cover_alt:'','name')+jsonScript(schema);
+ return meta('og:site_name','Kian Journal')+meta('og:type',article?'article':'website')+meta('og:title',title)+meta('og:description',description)+meta('og:url',canonical)+meta('og:image',image)+meta('og:image:alt',image?(article.cover_social?article.cover_social_alt:article.cover_alt):'')+meta('article:published_time',published)+meta('article:modified_time',modified)+meta('twitter:card',image?'summary_large_image':'summary','name')+meta('twitter:title',title,'name')+meta('twitter:description',description,'name')+meta('twitter:image',image,'name')+meta('twitter:image:alt',image?(article.cover_social?article.cover_social_alt:article.cover_alt):'','name')+jsonScript(schema);
 }
 export function sitemap(rows){
  const groups=new Map();
@@ -38,7 +38,7 @@ export function feed(rows,language=''){
  const channel=language?BLOG+'/rss/'+encodeURIComponent(language)+'.xml':BLOG+'/rss.xml';
  const items=rows.filter(a=>!language||a.language===language).slice(0,50).map(a=>{
   const date=publicationDate(a),link=url(a),image=articleImage(a);
-  return '<item><title>'+xml(a.title)+'</title><link>'+xml(link)+'</link><guid isPermaLink="true">'+xml(link)+'</guid><description>'+xml(a.summary)+'</description><dc:language>'+xml(a.language)+'</dc:language>'+(date?'<pubDate>'+new Date(date).toUTCString()+'</pubDate>':'')+(a.category?'<category>'+xml(a.category)+'</category>':'')+(image?'<media:content url="'+xml(image)+'" medium="image" type="image/webp"><media:description>'+xml(a.cover_alt)+'</media:description></media:content>':'')+'</item>';
+  return '<item><title>'+xml(a.title)+'</title><link>'+xml(link)+'</link><guid isPermaLink="true">'+xml(link)+'</guid><description>'+xml(a.summary)+'</description><dc:language>'+xml(a.language)+'</dc:language>'+(date?'<pubDate>'+new Date(date).toUTCString()+'</pubDate>':'')+(a.category?'<category>'+xml(a.category)+'</category>':'')+(image?'<media:content url="'+xml(image)+'" medium="image" type="image/webp"><media:description>'+xml(a.cover_social?a.cover_social_alt:a.cover_alt)+'</media:description></media:content>':'')+'</item>';
  }).join('');
  return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>Kian Journal'+(language?' · '+xml(language):'')+'</title><link>'+BLOG+'/</link><description>Essays by Kian Khayat</description>'+(language?'<language>'+xml(language)+'</language>':'')+'<atom:link href="'+xml(channel)+'" rel="self" type="application/rss+xml"/>'+items+'</channel></rss>';
 }

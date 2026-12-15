@@ -5,9 +5,10 @@ import {configuration,MANAGE,BLOG} from './config.mjs';
 import {openStore} from './store.mjs';
 import {cookie,readCookie,equal,challenge,ownerAllowed,articleInput,formBody} from './core.mjs';
 import * as view from './views.mjs';
-import {blogHome,blogDetail,blogNotFound} from './blog.mjs';
+import {blogHome,blogDetail,blogNotFound,blogSaved} from './blog.mjs';
 import {sitemap,feed,robots} from './blog-seo.mjs';
 import {editorialInput} from './articles.mjs';
+import {prepareVideo,MAX_VIDEO,sendMedia} from './video.mjs';
 import {assetPattern,articleHTML} from './article-format.mjs';
 import {projectInput,orderedProjects,prepareCover} from './projects.mjs';
 import {certificateInput,orderedCertificates,prepareCertificateImage} from './certificates.mjs';
@@ -26,7 +27,7 @@ const headers=(res,admin)=>{
  res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
- res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+ res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
  res.setHeader('Cache-Control',admin?'private, no-store':'no-cache');
  if(admin)res.setHeader('X-Robots-Tag','noindex, nofollow');
 };
@@ -39,7 +40,16 @@ async function googleJSON(url,options={}){
  return response.json();
 }
 export function createStudio(config,store){
- let attempts=[],uploadBusy=false;
+ let attempts=[],uploadBusy=false,activeVideo=0;
+ const serveAsset=(req,res,match,publicOnly)=>{
+  const ext=match[3];
+  if(ext==='mp4'){
+   if(activeVideo>=4)return plain(res,429,'Video busy');
+   activeVideo++;let done=false;const release=()=>{if(!done){done=true;activeVideo--}};res.once('finish',release);res.once('close',release);
+  }
+  const file=publicOnly?store.publicAsset(Number(match[1]),match[2],ext):store.asset(Number(match[1]),match[2]);
+  if(sendMedia(req,res,file,ext))return;return plain(res,404,'Not found');
+ };
  const server=http.createServer({requestTimeout:30000,headersTimeout:10000,maxHeaderSize:16384,keepAliveTimeout:5000},async(req,res)=>{
   try{
    const host=req.headers.host;
@@ -59,9 +69,9 @@ export function createStudio(config,store){
    if(get&&path==='/healthz'){const ready=store.ready();return plain(res,ready?200:503,ready?'ok':'not ready')}
    const articleAsset=path.match(assetPattern);
    if(!admin){
-    if(!get)return plain(res,405,'Method not allowed');
+    if(!get&&!(req.method==='HEAD'&&articleAsset))return plain(res,405,'Method not allowed');
     store.publishDue();
-    if(articleAsset){const file=store.publicAsset(Number(articleAsset[1]),articleAsset[2]);return file?send(res,200,Buffer.from(file.bytes),'image/webp'):plain(res,404,'Not found')}
+    if(articleAsset)return serveAsset(req,res,articleAsset,true);
     if(path==='/sitemap.xml')return send(res,200,sitemap(store.published()),'application/xml; charset=utf-8');
     if(path==='/rss.xml')return send(res,200,feed(store.published()),'application/rss+xml; charset=utf-8');
     const feedMatch=path.match(/^\/rss\/([A-Za-z0-9-]{1,35})\.xml$/);
@@ -70,11 +80,13 @@ export function createStudio(config,store){
      if(lang!==feedMatch[1])return plain(res,404,'Not found');
      return send(res,200,feed(store.published(),lang),'application/rss+xml; charset=utf-8');
     }
+    if(path==='/saved/')return send(res,200,blogSaved(store.published(),url.searchParams));
     if(path==='/')return send(res,200,blogHome(store.published(),url.searchParams));
     const match=path.match(/^\/([A-Za-z0-9-]{1,35})\/([a-z0-9-]{1,100})\/?$/);
     const article=match&&store.publicArticle(match[1],match[2]);
     if(article&&!path.endsWith('/')){res.writeHead(308,{Location:path+'/'});return res.end()}
-    return article?send(res,200,blogDetail(article,store.published())):send(res,404,blogNotFound());
+    if(article){const html=blogDetail(article,store.published());if(!/bot|crawler|spider|preview/i.test(req.headers['user-agent']||'')&&!/prefetch|prerender/i.test((req.headers.purpose||'')+' '+(req.headers['sec-purpose']||'')))try{store.recordView(article.id)}catch{}return send(res,200,html)}
+    return send(res,404,blogNotFound());
    }
    const sessionId=readCookie(req,SESSION);
    const session=sessionId&&store.session(sessionId);
@@ -107,7 +119,7 @@ export function createStudio(config,store){
    const authorized=session&&session.subject===store.owner()&&(!config.subject||session.subject===config.subject);
    if(!authorized)return get?send(res,401,view.login()):plain(res,401,'Authentication required');
    store.publishDue();
-   if(get&&articleAsset){const file=store.asset(Number(articleAsset[1]),articleAsset[2]);return file?send(res,200,Buffer.from(file.bytes),'image/webp'):plain(res,404,'Not found')}
+   if((get||req.method==='HEAD')&&articleAsset)return serveAsset(req,res,articleAsset,false);
    const assetUpload=path.match(/^\/articles\/([1-9][0-9]{0,11})\/assets$/);
    if(post&&assetUpload){
     if(req.headers.origin!==MANAGE||!equal(req.headers['x-studio-csrf'],session.csrf))return plain(res,403,'Invalid origin or CSRF token');
@@ -115,8 +127,9 @@ export function createStudio(config,store){
     try{
      const expected=revision(req.headers['x-studio-revision']),id=Number(assetUpload[1]),a=store.find(id);
      if(!a||a.revision!==expected)return plain(res,409,'Revision conflict');
-     const bytes=await prepareCover(await readUpload(req,10*1024*1024));
-     return send(res,200,JSON.stringify({path:store.addAsset(id,bytes,expected)}),'application/json; charset=utf-8');
+     const video=url.searchParams.get('type')==='video';
+     const bytes=video?await prepareVideo(await readUpload(req,MAX_VIDEO)):await prepareCover(await readUpload(req,10*1024*1024));
+     return send(res,200,JSON.stringify({path:store.addAsset(id,bytes,expected,video?'video/mp4':'image/webp')}),'application/json; charset=utf-8');
     }catch(error){return plain(res,error.message==='Revision conflict'?409:400,'Upload rejected')}finally{uploadBusy=false}
    }
    if(get&&path==='/')return send(res,200,view.dashboard(store.list(),session,store.catalog.list(),store.catalog.mediaList()));
@@ -215,6 +228,7 @@ export function createStudio(config,store){
    }
    if(get&&path==='/certificates/new')return send(res,200,view.certificateEditor(null,session,{order:orderedCertificates(store.catalog).reduce((max,r)=>Math.max(max,r.data.order),-1)+1}));
    if(get&&cert)return send(res,200,view.certificateEditor(cert,session,{saved:url.searchParams.get('saved')==='1'}));
+   if(get&&path==='/articles/analytics')return send(res,200,view.articleAnalytics(store.analytics(new Date(Date.now()-29*86400000).toISOString().slice(0,10)),session));
    if(get&&path==='/articles'){
     const q=(url.searchParams.get('q')||'').slice(0,120).trim(),status=url.searchParams.get('status');
     return send(res,200,view.listing(store.list(),session,{q,status:['draft','published','scheduled'].includes(status)?status:'all'}));
@@ -232,7 +246,7 @@ export function createStudio(config,store){
      source={...historical,id:a.id,revision:a.revision,status:a.status,published_at:a.published_at,scheduled_at:a.scheduled_at};notice='نسخه قبلی بارگذاری شد؛ هنوز جایگزین نشده است.';
     }
     if(a.published_at){source.language=a.language;source.slug=a.slug}
-    return send(res,200,view.editor(source,session,'',url.searchParams.get('saved')==='1',{history:store.history(id),workspace:ws,assets:store.assetList(id),notice}));
+    return send(res,200,view.editor(source,session,'',url.searchParams.get('saved')==='1',{history:store.history(id),workspace:ws,assets:store.assetList(id),notice,workspaceToken:url.searchParams.get('recover')==='1'&&!requested?ws?.token||'':''}));
    }
    if(post){
     if(req.headers.origin!==MANAGE)return plain(res,403,'Invalid origin');
@@ -249,11 +263,11 @@ export function createStudio(config,store){
     if(workspaceMatch){
      try{
       const id=Number(workspaceMatch[1]),expected=revision(form.get('revision'));
-      if(workspaceMatch[2]==='discard'){store.discardWorkspace(id,expected);return redirect(res,'/articles/'+id)}
-      store.saveWorkspace(id,editorialInput(form,{preview:true}),expected);
+      if(workspaceMatch[2]==='discard'){store.discardWorkspace(id,expected,form.get('workspace_token')||'');return redirect(res,'/articles/'+id)}
+      const token=store.saveWorkspace(id,editorialInput(form,{preview:true}),expected,form.get('workspace_token')||'');
       if(workspaceMatch[2]==='workspace')return redirect(res,'/articles/'+id+'?recover=1');
-      return send(res,200,JSON.stringify({saved:true}),'application/json; charset=utf-8');
-     }catch(error){return plain(res,error.message==='Revision conflict'?409:400,'Autosave rejected')}
+      return send(res,200,JSON.stringify({saved:true,token}),'application/json; charset=utf-8');
+     }catch(error){return plain(res,['Revision conflict','Workspace conflict'].includes(error.message)?409:400,'Autosave rejected')}
     }
     if(path==='/articles/preview'){
      try{const a=editorialInput(form,{preview:true}),raw=form.get('article_id');
@@ -330,9 +344,9 @@ export function createStudio(config,store){
     if(path==='/logout'){store.logout(sessionId);res.setHeader('Set-Cookie',cookie(SESSION,'',0));return redirect(res,'/')}
     if(path==='/articles/new'||id){
      if(id&&!store.find(id))return plain(res,404,'Not found');
-     try{const saved=store.save(editorialInput(form),id,id?revision(form.get('revision')):undefined,session.subject);return redirect(res,'/articles/'+saved+'?saved=1')}
-     catch(error){const old=id?store.find(id):null,conflict=error.message==='Revision conflict';
-      return send(res,conflict?409:400,view.editor({...old,...(conflict?{}:Object.fromEntries(form)),id,revision:old?.revision,published_at:old?.published_at,status:old?.status||'draft'},session,conflict?'نسخه جدیدتری ذخیره شده است؛ صفحه را بررسی کن.':'ذخیره انجام نشد؛ اطلاعات، تاریخ، شناسه و رسانه‌ها را بررسی کن.',false,{history:id?store.history(id):[],assets:id?store.assetList(id):[],workspace:id?store.workspace(id):null}));
+     try{const saved=store.save(editorialInput(form),id,id?revision(form.get('revision')):undefined,session.subject,id?(form.get('workspace_token')||''):undefined);return redirect(res,'/articles/'+saved+'?saved=1')}
+     catch(error){const old=id?store.find(id):null,conflict=['Revision conflict','Workspace conflict'].includes(error.message);
+      return send(res,conflict?409:400,view.editor({...old,...Object.fromEntries(form),id,revision:conflict?Number(form.get('revision')):old?.revision,published_at:old?.published_at,status:old?.status||'draft'},session,conflict?'تغییر هم‌زمان شناسایی شد؛ متن ارسال‌شده حفظ شده است. آن را کپی کن و نسخه جدید را در زبانه دیگری بررسی کن.':'ذخیره انجام نشد؛ اطلاعات، تاریخ، شناسه و رسانه‌ها را بررسی کن.',false,{history:id?store.history(id):[],assets:id?store.assetList(id):[],workspace:id?store.workspace(id):null,workspaceToken:form.get('workspace_token')||''}));
      }
     }
    }
@@ -346,7 +360,7 @@ if(process.argv[1]&&import.meta.url===new URL('file:'+process.argv[1]).href){
  process.umask(0o077);
  const config=configuration();mkdirSync(dirname(config.db),{recursive:true,mode:0o700});
  const store=openStore(config.db);store.bindIdentity(config);const server=createStudio(config,store);
- const scheduler=setInterval(()=>{try{store.publishDue();store.clean()}catch{console.error('Studio maintenance failed')}},15000);scheduler.unref();
+ let lastPrune=0;const scheduler=setInterval(()=>{try{store.publishDue();store.clean();if(Date.now()-lastPrune>=86400000){store.pruneViews(new Date(Date.now()-90*86400000).toISOString().slice(0,10));lastPrune=Date.now()}}catch{console.error('Studio maintenance failed')}},15000);scheduler.unref();
  server.listen(config.port,'0.0.0.0',()=>console.log('Studio listening'));
  let stopping=false;const stop=()=>{if(stopping)return;stopping=true;clearInterval(scheduler);server.close(()=>{store.close();process.exit(0)});setTimeout(()=>{server.closeAllConnections()},10000).unref()};
  process.on('SIGTERM',stop);process.on('SIGINT',stop);

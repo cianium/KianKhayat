@@ -106,7 +106,7 @@
   const format=articleForm.elements.format,body=articleForm.elements.body,toolbar=articleForm.querySelector('[data-format-toolbar]'),status=articleForm.querySelector('[data-autosave-status]');
   const sync=()=>{toolbar.hidden=format.value==='plain'};
   format.addEventListener('change',sync);sync();
-  let timer,dirty=false,saving=false,submitting=false,uploadingArticle=false;
+  let timer,dirty=false,saving=false,submitting=false,uploadingArticle=false,pendingSubmit=null;
   const writer=window.KianWriter?.(articleForm);
   window.addEventListener('beforeunload',event=>{if((dirty||saving||uploadingArticle)&&!submitting){event.preventDefault();event.returnValue=''}});
   const queue=()=>{dirty=true;clearTimeout(timer);if(articleForm.elements.article_id&&!submitting)timer=setTimeout(autosave,1600)};
@@ -115,16 +115,19 @@
    saving=true;dirty=false;status.hidden=false;status.textContent='در حال ذخیره خودکار خصوصی…';
    try{const data=new URLSearchParams(new FormData(articleForm));data.set('status','draft');
     const r=await fetch('/articles/'+articleForm.elements.article_id.value+'/autosave',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:data});
-    if(!r.ok)throw Error(r.status===409?'نسخه تغییر کرده؛ صفحه را تازه‌سازی کن.':'ذخیره خودکار انجام نشد.');
+    if(!r.ok)throw Error(r.status===409?'تغییر هم‌زمان شناسایی شد؛ متن را کپی کن و نسخه جدید را در زبانه دیگری بررسی کن.':'ذخیره خودکار انجام نشد.');
+    const result=await r.json();if(typeof result.token!=='string')throw Error('پاسخ ذخیره نامعتبر است.');articleForm.elements.workspace_token.value=result.token;
     status.textContent='نسخه خصوصی به‌صورت خودکار ذخیره شد.';
-   }catch(error){dirty=true;status.textContent=error.message;return}
+   }catch(error){dirty=true;pendingSubmit=null;status.textContent=error.message;return}
    finally{saving=false}
+   if(pendingSubmit){const button=pendingSubmit;pendingSubmit=null;if(button)articleForm.requestSubmit(button);else articleForm.requestSubmit();return}
    if(dirty&&!submitting)timer=setTimeout(autosave,1600);
   };
   articleForm.addEventListener('input',queue);
-  articleForm.addEventListener('submit',e=>{if(e.submitter?.formTarget==='_blank')return;submitting=true;clearTimeout(timer)});
+  articleForm.addEventListener('submit',e=>{if(e.submitter?.formTarget==='_blank')return;if(saving){e.preventDefault();pendingSubmit=e.submitter;return}if(uploadingArticle){e.preventDefault();status.hidden=false;status.textContent='ابتدا بارگذاری رسانه را کامل کن.';return}if(e.submitter?.textContent.trim()==='لغو انتشار'&&!window.confirm('مقاله از دسترس عمومی خارج شود؟')){e.preventDefault();return}submitting=true;clearTimeout(timer)});
   const insert=(kind,src)=>{
    if(writer?.active()){writer.insert(kind,src);return}
+   if(kind==='video'){if(format.value!=='html'){status.hidden=false;status.textContent='برای درج ویدیو از حالت بصری یا HTML استفاده کن.';return}const label=window.prompt('توضیح ویدیو','');if(!label?.trim())return;const el=document.createElement('video');el.src=src;el.controls=true;el.playsInline=true;el.preload='none';el.setAttribute('aria-label',label.trim().slice(0,300));body.setRangeText(el.outerHTML,body.selectionStart,body.selectionEnd,'end');body.dispatchEvent(new Event('input',{bubbles:true}));return}
    if(format.value==='plain'){format.value='markdown';sync()}
    const start=body.selectionStart,end=body.selectionEnd,selected=body.value.slice(start,end),t=selected||'متن';
    const html=format.value==='html',fence=String.fromCharCode(96).repeat(3),safe=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -135,24 +138,29 @@
   toolbar.addEventListener('click',e=>{const button=e.target.closest('[data-insert]');if(button)insert(button.dataset.insert)});
   const assets=document.querySelector('[data-article-assets]');
   assets?.addEventListener('click',e=>{
-   const image=e.target.closest('[data-asset-insert]'),cover=e.target.closest('[data-asset-cover]');
+   const image=e.target.closest('[data-asset-insert]'),cover=e.target.closest('[data-asset-cover]'),video=e.target.closest('[data-asset-video]'),slot=e.target.closest('[data-asset-slot]');
    if(image)insert('image',image.dataset.assetInsert);
-   if(cover){articleForm.elements.cover.value=cover.dataset.assetCover;articleForm.elements.cover_alt.focus();queue()}
+   if(video)insert('video',video.dataset.assetVideo);
+   if(slot&&['cover_mobile','cover_social','cover_video'].includes(slot.dataset.assetSlot)){articleForm.elements[slot.dataset.assetSlot].value=slot.dataset.assetSrc;queue();status.hidden=false;status.textContent='رسانه انتخاب شد؛ تنظیمات انتشار را بررسی کن.'}
+   if(cover){articleForm.elements.cover.value=cover.dataset.assetCover;queue();status.hidden=false;status.textContent='کاور انتخاب شد؛ توضیح کاور را در تنظیمات انتشار وارد کن.'}
   });
   const upload=document.querySelector('[data-article-upload]');
   if(upload){
    upload.hidden=false;
    upload.addEventListener('submit',async e=>{
     e.preventDefault();const file=upload.elements.file.files[0],button=upload.querySelector('button'),msg=upload.querySelector('[data-upload-status]');
-    if(!file||button.disabled)return;if(file.size>10*1024*1024){msg.textContent='حجم تصویر بیش از حد مجاز است.';return}
+    if(!file||button.disabled)return;const video=file.type==='video/mp4'||/\.mp4$/i.test(file.name);if(file.size>(video?16:10)*1024*1024){msg.textContent='حجم تصویر بیش از حد مجاز است.';return}
     button.disabled=true;uploadingArticle=true;msg.textContent='در حال بارگذاری…';
-    try{const r=await fetch('/articles/'+upload.dataset.id+'/assets',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Studio-CSRF':upload.dataset.csrf,'X-Studio-Revision':upload.dataset.revision},body:file});if(!r.ok)throw Error('بارگذاری ناموفق بود.');
-     const {path}=await r.json();if(!/^\/article-media\/[0-9]+\/[a-f0-9]{64}\.webp$/.test(path))throw Error('Invalid response');
-     if(![...assets.querySelectorAll('[data-asset-insert]')].some(b=>b.dataset.assetInsert===path)){
-      const item=document.createElement('div');item.className='asset-item';const img=document.createElement('img');img.src=path;img.alt='';item.append(img);
-      for(const [key,label] of [['assetInsert','درج در متن'],['assetCover','انتخاب کاور']]){const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset[key]=path;b.textContent=label;item.append(b)}assets.append(item);
+    try{const r=await fetch('/articles/'+upload.dataset.id+'/assets'+(video?'?type=video':''),{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Studio-CSRF':upload.dataset.csrf,'X-Studio-Revision':upload.dataset.revision},body:file});if(!r.ok)throw Error('بارگذاری ناموفق بود.');
+     const {path}=await r.json();if(!/^\/article-media\/[0-9]+\/[a-f0-9]{64}\.(webp|mp4)$/.test(path))throw Error('Invalid response');
+     if(![...assets.querySelectorAll('[data-asset-insert],[data-asset-video]')].some(b=>b.dataset.assetInsert===path||b.dataset.assetVideo===path)){
+      const item=document.createElement('div');item.className='asset-item';const media=document.createElement(video?'video':'img');media.src=path;if(video){media.controls=true;media.preload='none';media.playsInline=true;media.setAttribute('aria-label','پیش‌نمایش ویدیو')}else media.alt='';item.append(media);
+      const add=(key,label,slot)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset[key]=slot||path;if(slot)b.dataset.assetSrc=path;b.textContent=label;item.append(b)};
+      if(video){add('assetVideo','درج ویدیو');add('assetSlot','کاور ویدیویی','cover_video')}
+      else{add('assetInsert','درج در متن');add('assetCover','انتخاب کاور');add('assetSlot','کاور موبایل','cover_mobile');add('assetSlot','کاور اجتماعی','cover_social')}
+      assets.append(item);
      }
-     upload.elements.file.value='';msg.textContent='تصویر ذخیره شد.';
+     upload.elements.file.value='';msg.textContent=video?'ویدیو ذخیره شد.':'تصویر ذخیره شد.';
     }catch(error){msg.textContent=error.message}finally{button.disabled=false;uploadingArticle=false;if(dirty&&!submitting)timer=setTimeout(autosave,1600)}
    });
   }
