@@ -5,6 +5,10 @@ const checks=process.argv.includes('--full')?[
  ['blog.kiankhayat.me','/',302],
  ['blog.kiankhayat.me','/journal/',200],
  ['blog.kiankhayat.me','/public/articles.json',200],
+ ['blog.kiankhayat.me','/portfolio-chrome.css',200],
+ ['blog.kiankhayat.me','/blog-chrome.css',200],
+ ['blog.kiankhayat.me','/favicon.svg',200],
+ ['manage.kiankhayat.me','/favicon.svg',200],
  ['blog.kiankhayat.me','/sitemap.xml',200],
  ['blog.kiankhayat.me','/portfolio',404],
  ['unknown.invalid','/',421]

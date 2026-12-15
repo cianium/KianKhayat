@@ -23,6 +23,9 @@ const {page,title,description,image,article} = Astro.props;
     <noscript><style is:inline>#page-loader,.quick-read {display:none}</style></noscript>
     <script is:inline>
       try {
+        const url = new URL(location.href);
+        const incoming = url.searchParams.get('theme');
+        if (incoming === 'dark' || incoming === 'light') { localStorage.setItem('theme', incoming); url.searchParams.delete('theme'); history.replaceState(null, '', url); }
         const theme = localStorage.getItem('theme');
         document.documentElement.dataset.theme = theme === 'dark' || (!theme && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
       } catch { document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }

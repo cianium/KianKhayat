@@ -26,7 +26,7 @@ export const privacyPolicy = {
       [
         "services",
         "Third-Party Links",
-        "The portfolio is hosted on Vercel and the journal runs on a separate server. The portfolio requests fonts from Google Fonts and loads public GitHub contribution data from an external API. Those requests may disclose ordinary connection information to the providers. EmailJS handles form delivery. Links to GitHub, Instagram, WhatsApp, LinkedIn and X open external services with their own privacy policies. Provider infrastructure may process information in other countries."
+        "The portfolio is hosted on Vercel and the journal runs on a separate server. The portfolio and journal request fonts from Google Fonts; the portfolio also loads public GitHub contribution data from an external API. Those requests may disclose ordinary connection information to the providers. EmailJS handles form delivery. Links to GitHub, Instagram, WhatsApp, LinkedIn and X open external services with their own privacy policies. Provider infrastructure may process information in other countries."
       ],
       [
         "analytics",
@@ -80,7 +80,7 @@ export const privacyPolicy = {
       [
         "services",
         "Links und Dienste Dritter",
-        "Das Portfolio wird auf Vercel gehostet, das Journal auf einem separaten Server. Das Portfolio lädt Schriftarten von Google Fonts und öffentliche GitHub-Beitragsdaten über eine externe API. Dabei können übliche Verbindungsdaten an die Anbieter gelangen. EmailJS übernimmt die Formularübermittlung. Links zu GitHub, Instagram, WhatsApp, LinkedIn und X führen zu externen Diensten mit eigenen Datenschutzhinweisen. Anbieter können Daten auch in anderen Ländern verarbeiten."
+        "Das Portfolio wird auf Vercel gehostet, das Journal auf einem separaten Server. Portfolio und Journal laden Schriftarten von Google Fonts; das Portfolio lädt außerdem öffentliche GitHub-Beitragsdaten über eine externe API. Dabei können übliche Verbindungsdaten an die Anbieter gelangen. EmailJS übernimmt die Formularübermittlung. Links zu GitHub, Instagram, WhatsApp, LinkedIn und X führen zu externen Diensten mit eigenen Datenschutzhinweisen. Anbieter können Daten auch in anderen Ländern verarbeiten."
       ],
       [
         "analytics",
@@ -134,7 +134,7 @@ export const privacyPolicy = {
       [
         "services",
         "پیوندها و سرویس‌های شخص ثالث",
-        "سایت اصلی روی Vercel و ژورنال روی سروری جداگانه میزبانی می‌شوند. سایت اصلی فونت‌ها را از Google Fonts و اطلاعات عمومی مشارکت‌های GitHub را از یک API خارجی دریافت می‌کند. این درخواست‌ها ممکن است اطلاعات معمول اتصال را در اختیار ارائه‌دهندگان قرار دهند. EmailJS وظیفه انتقال فرم تماس را دارد. پیوندهای GitHub، Instagram، WhatsApp، LinkedIn و X شما را به سرویس‌های خارجی با سیاست‌های حریم خصوصی مستقل هدایت می‌کنند. ممکن است پردازش اطلاعات توسط ارائه‌دهندگان در کشورهای دیگر انجام شود."
+        "سایت اصلی روی Vercel و ژورنال روی سروری جداگانه میزبانی می‌شوند. سایت اصلی و ژورنال فونت‌ها را از Google Fonts دریافت می‌کنند؛ سایت اصلی همچنین اطلاعات عمومی مشارکت‌های GitHub را از یک API خارجی دریافت می‌کند. این درخواست‌ها ممکن است اطلاعات معمول اتصال را در اختیار ارائه‌دهندگان قرار دهند. EmailJS وظیفه انتقال فرم تماس را دارد. پیوندهای GitHub، Instagram، WhatsApp، LinkedIn و X شما را به سرویس‌های خارجی با سیاست‌های حریم خصوصی مستقل هدایت می‌کنند. ممکن است پردازش اطلاعات توسط ارائه‌دهندگان در کشورهای دیگر انجام شود."
       ],
       [
         "analytics",

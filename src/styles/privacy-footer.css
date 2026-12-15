@@ -48,3 +48,5 @@ html[dir=rtl] .privacy-hero h1{line-height:1.35}
 @media(max-width:800px){.privacy-layout{grid-template-columns:minmax(0,1fr)}.privacy-toc{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.privacy-toc h2{grid-column:1/-1}.footer-main{grid-template-columns:repeat(2,minmax(0,1fr))}.footer-brand{grid-column:1/-1}.footer-bottom{align-items:flex-start}}
 @media(max-width:480px){.privacy-toc{padding:12px;gap:3px}.privacy-toc a{font-size:.8rem;padding:6px;overflow-wrap:anywhere}.footer-main{grid-template-columns:minmax(0,1fr);gap:18px}.footer-brand{grid-column:auto}.site-footer .footer-links{grid-template-columns:repeat(2,minmax(0,1fr))}.footer-bottom{display:grid;grid-template-columns:minmax(0,1fr)}.footer-top{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.footer-social-icon{transition:none}.footer-social-icon:hover{transform:none}}
+
+.footer-brand-dot{color:var(--primary)}

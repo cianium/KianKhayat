@@ -86,3 +86,13 @@ test('journal footer links to the matching public privacy notice',()=>{
   assert.ok(html.includes('href="https://'+host+'/privacy/"'));
  }
 });
+
+test('journal uses the shared portfolio chrome, original article routes and localized navigation',()=>{
+ for(const [locale,host] of [['en','kiankhayat.me'],['de','de.kiankhayat.me'],['fa','fa.kiankhayat.me']]){
+  const html=blogHome([],new URLSearchParams({ui:locale}));
+  assert.match(html,/class="nav-logo"/);assert.match(html,/class="site-footer"/);
+  assert.match(html,/id="theme-checkbox"/);assert.match(html,/href="\/portfolio-chrome.css"/);
+  for(const path of ['/','/work/','/certificates/','/articles/','/contact/','/privacy/'])assert.ok(html.includes('href="https://'+host+path+'"'));
+  assert.ok(html.includes('href="/saved/?ui='+locale+'"'));
+ }
+});

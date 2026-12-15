@@ -220,6 +220,11 @@ try{
  await journal.goto(origin+'/journal/?ui=fa');
  assert.equal(await journal.locator('html').getAttribute('dir'),'rtl');
  assert.equal(await journal.locator('.journal-card').count(),2);
+ assert.equal(await journal.locator('.nav-logo img[src="/favicon.svg"]').count(),1);
+ assert.equal(await journal.locator('.site-footer .footer-links a').count(),6);
+ assert.equal(await journal.locator('.nav-links .nav-link[aria-current=page]').getAttribute('data-nav'),'articles');
+ await journal.locator('#ham-btn').click();assert.equal(await journal.locator('#ham-btn').getAttribute('aria-expanded'),'true');
+ await journal.mouse.click(5,90);assert.equal(await journal.locator('#ham-btn').getAttribute('aria-expanded'),'false');
  await journal.locator('select[name=lang]').selectOption('fa');
  await journal.getByRole('button',{name:'اعمال فیلتر'}).click();
  await journal.waitForURL(/lang=fa/);

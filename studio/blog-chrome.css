@@ -1,0 +1,24 @@
+/* Shared portfolio CSS is loaded after journal styles; these are reader-only adjustments. */
+body[data-page=articles]{display:flex;flex-direction:column;min-height:100vh;padding-block-start:84px}
+.journal-shared-chrome{display:contents}
+.journal-shared-chrome .nav button{padding:0;font-weight:inherit}
+.journal-shared-chrome .nav .lang-btn{padding-inline:10px}
+.journal-shared-chrome .nav input{min-height:0;padding:0;border:0}
+.journal-shared-chrome .nav a:hover{text-decoration:none}
+.journal-shared-chrome .site-footer{width:100%}
+.journal-shared-chrome .site-footer h2{letter-spacing:0}
+.journal-utilities{width:min(100%,1180px);margin:0 auto;padding:10px 24px;display:flex;gap:12px;flex-wrap:wrap;border-block-end:1px solid var(--border)}
+.journal-utilities a{min-height:44px;display:inline-flex;align-items:center;color:var(--accent-ink);font-weight:600;font-size:.86rem}
+.journal-privacy-note{width:min(100%,1180px);margin:24px auto 0;padding-inline:24px;color:var(--text-2);font-size:.85rem}
+.journal-home,.journal-detail{--muted:var(--text-2);--accent:var(--accent-ink);--focus:var(--accent-ink)}
+.journal-home h1{font-size:clamp(36px,6.8vw,76px);overflow-wrap:anywhere}
+.journal-home button,.journal-detail button{cursor:pointer;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:8px;padding:9px 16px;min-height:44px;font-weight:650}
+.journal-home .journal-filters button,.journal-detail .share-panel button{background:var(--primary);color:#28301d;border-color:var(--border-strong)}
+.journal-prose ul{list-style:disc;padding-inline-start:24px}
+.journal-prose ol{list-style:decimal;padding-inline-start:24px}
+.journal-detail .author-footer{background:transparent}
+.journal-toc{top:108px;max-height:calc(100vh - 120px)}
+.reader-progress{z-index:101}
+.skip:focus{z-index:120}
+@media(max-width:900px){.journal-toc{position:static;max-height:none}}
+@media(max-width:680px){body[data-page=articles]{padding-block-start:74px}.journal-utilities{padding-inline:16px}}

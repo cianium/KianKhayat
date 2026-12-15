@@ -1,9 +1,30 @@
 (() => {
- const button=document.querySelector('[data-theme-toggle]'),root=document.documentElement,system=matchMedia('(prefers-color-scheme: dark)');
- let choice;try{choice=localStorage.getItem('journal-theme')}catch{}
- const apply=()=>{root.dataset.theme=choice==='dark'||choice==='light'?choice:system.matches?'dark':'light'};
- apply();if(button){button.hidden=false;button.addEventListener('click',()=>{choice=root.dataset.theme==='dark'?'light':'dark';apply();try{localStorage.setItem('journal-theme',choice)}catch{}})}
+ const checkbox=document.getElementById('theme-checkbox'),root=document.documentElement,system=matchMedia('(prefers-color-scheme: dark)');
+ let choice;try{choice=localStorage.getItem('theme')||localStorage.getItem('journal-theme')}catch{}
+ const currentURL=new URL(location.href),incoming=currentURL.searchParams.get('theme');
+ if(incoming==='dark'||incoming==='light'){choice=incoming;try{localStorage.setItem('theme',choice)}catch{}currentURL.searchParams.delete('theme');history.replaceState(null,'',currentURL)}
+ const apply=()=>{root.dataset.theme=choice==='dark'||choice==='light'?choice:system.matches?'dark':'light';if(checkbox)checkbox.checked=root.dataset.theme!=='dark'};
+ apply();checkbox?.addEventListener('change',()=>{choice=checkbox.checked?'light':'dark';apply();try{localStorage.setItem('theme',choice);localStorage.setItem('journal-theme',choice)}catch{}});
  system.addEventListener('change',()=>{if(!choice)apply()});
+ const menu=document.getElementById('mobile-menu'),ham=document.getElementById('ham-btn'),lang=document.getElementById('lang-menu'),langBtn=document.getElementById('lang-btn');
+ const close=(element,button,restore=false)=>{if(!element?.classList.contains('open'))return;element.classList.remove('open');button?.setAttribute('aria-expanded','false');if(restore||element.contains(document.activeElement))button?.focus({preventScroll:true})};
+ const toggle=(element,button)=>{const opened=element.classList.toggle('open');button.setAttribute('aria-expanded',String(opened));return opened};
+ let initialY=scrollY,touchY;
+ ham?.addEventListener('click',()=>{close(lang,langBtn);initialY=scrollY;toggle(menu,ham)});
+ langBtn?.addEventListener('click',()=>{close(menu,ham);if(toggle(lang,langBtn))lang.querySelector('[aria-checked=true]')?.focus()});
+ document.addEventListener('click',event=>{const target=event.target;if(!(target instanceof Element))return;if(!ham?.contains(target)&&(!menu?.contains(target)||target.closest('a[href]')))close(menu,ham);if(!langBtn?.contains(target)&&(!lang?.contains(target)||target.closest('a[href]')))close(lang,langBtn);
+  const a=target.closest('a[href]');if(!a)return;const url=new URL(a.href,location.href);
+  if(['https://kiankhayat.me','https://de.kiankhayat.me','https://fa.kiankhayat.me'].includes(url.origin)){url.searchParams.set('theme',root.dataset.theme);a.href=url.href}
+ });
+ window.addEventListener('scroll',()=>{if(Math.abs(scrollY-initialY)>6)close(menu,ham)},{passive:true});
+ document.addEventListener('wheel',e=>{if(!menu?.contains(e.target)&&Math.abs(e.deltaY)>6)close(menu,ham)},{passive:true});
+ document.addEventListener('touchstart',e=>{touchY=!menu?.contains(e.target)?e.touches[0]?.clientY:undefined},{passive:true});
+ document.addEventListener('touchmove',e=>{if(touchY!==undefined&&Math.abs((e.touches[0]?.clientY??touchY)-touchY)>12){close(menu,ham);touchY=undefined}},{passive:true});
+ document.addEventListener('touchend',()=>{touchY=undefined},{passive:true});document.addEventListener('touchcancel',()=>{touchY=undefined},{passive:true});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){close(menu,ham,true);close(lang,langBtn,true)}});
+ lang?.addEventListener('keydown',e=>{const items=[...lang.querySelectorAll('[data-lang]')];if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;e.preventDefault();const i=items.indexOf(document.activeElement),n=e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items[n]?.focus()});
+ matchMedia('(min-width: 901px)').addEventListener('change',e=>{if(e.matches)close(menu,ham)});
+ window.addEventListener('pageshow',()=>{close(menu,ham);close(lang,langBtn)});
  const copy=document.querySelector('[data-copy-link]'),url=document.querySelector('[data-share-url]'),status=document.querySelector('[data-share-status]');
  if(copy&&url&&status){copy.hidden=false;copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(url.value);status.textContent=copy.dataset.success}catch{url.focus();url.select();status.textContent=copy.dataset.error}})}
 
