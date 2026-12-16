@@ -3,11 +3,13 @@ import {hash,token} from './core.mjs';
 import {initCatalog} from './catalog.mjs';
 import {initArticles} from './articles.mjs';
 import {initPortfolio} from './portfolio.mjs';
+import {initPublicationJobs} from './publication-jobs.mjs';
 export function openStore(path){
  const db=new DatabaseSync(path);
  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;');
  db.exec('CREATE TABLE IF NOT EXISTS owner (id INTEGER PRIMARY KEY CHECK(id=1), subject TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, subject TEXT NOT NULL, csrf TEXT NOT NULL, expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS oauth (id TEXT PRIMARY KEY, state TEXT NOT NULL, verifier TEXT NOT NULL, expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS articles (id INTEGER PRIMARY KEY, language TEXT NOT NULL, slug TEXT NOT NULL, title TEXT NOT NULL, summary TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN (\'draft\',\'published\')), published_at TEXT, updated_at TEXT NOT NULL, UNIQUE(language,slug));');
  const catalog=initCatalog(db),articles=initArticles(db);
+ const portfolio=initPortfolio(db,catalog,articles),publication=initPublicationJobs(db,portfolio);
  db.exec('CREATE TABLE IF NOT EXISTS auth_configuration(id INTEGER PRIMARY KEY CHECK(id=1), fingerprint TEXT NOT NULL)');
  const bindIdentity=config=>{
   const fingerprint=hash(JSON.stringify([config.owner,config.subject||'',config.clientId||'']));
@@ -22,7 +24,7 @@ export function openStore(path){
   bindIdentity,
   ready:()=>db.prepare('SELECT 1 AS ok').get().ok===1,
   revokeAll:()=>{db.exec('DELETE FROM sessions; DELETE FROM oauth;')},
-  portfolio:initPortfolio(db,catalog,articles),
+  portfolio,publication,
   close:()=>db.close(),
   owner:()=>db.prepare('SELECT subject FROM owner WHERE id=1').get()?.subject,
   pin:sub=>{db.prepare('INSERT OR IGNORE INTO owner VALUES(1,?)').run(sub);return db.prepare('SELECT subject FROM owner WHERE id=1').get()?.subject===sub},

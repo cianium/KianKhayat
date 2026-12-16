@@ -1,0 +1,23 @@
+[Unit]
+Description=Kian Studio single-job publication worker
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+EnvironmentFile=/srv/kian-studio/config/publication.env
+Environment=KIAN_WORKER_LOCKED=1
+WorkingDirectory=/srv/kian-studio/publisher/source
+ExecStart=/usr/bin/flock -n -E 75 /srv/kian-studio/private/operation.lock /usr/bin/node /srv/kian-studio/publisher/source/studio/deploy/publication-host.mjs
+SuccessExitStatus=75
+TimeoutStartSec=90min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/kian-studio/private /srv/kian-studio/publisher/home /run/docker.sock
+RestrictSUIDSGID=true

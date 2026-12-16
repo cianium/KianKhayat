@@ -14,7 +14,7 @@ for cmd in docker git curl flock ss awk stat df install grep free python3 sha256
 docker compose version >/dev/null || fail 'Docker Compose v2 required'
 sha=$(git -C "$repo" rev-parse HEAD)
 [[ $sha =~ ^[a-f0-9]{40}$ ]] || fail 'Invalid checkout SHA'
-export STUDIO_ENV_FILE="$envfile" STUDIO_IMAGE="kian-studio:$sha"
+export STUDIO_ENV_FILE="$envfile" STUDIO_IMAGE="kian-studio:$sha" STUDIO_RELEASE_SHA="$sha"
 compose(){ docker compose --project-name "$project" --project-directory "$repo/studio" --env-file "$envfile" -f "$repo/studio/compose.yaml" "$@"; }
 gate(){
  [[ -z $(git -C "$repo" status --porcelain --untracked-files=no) ]] || fail 'Tracked checkout has modifications'
@@ -33,7 +33,7 @@ resources(){
 check_env(){
  [[ -f $envfile && ! -L $envfile && $(stat -c '%u:%a' "$envfile") == '0:600' ]] || fail "Create root-owned mode-600 $envfile"
  # No arbitrary port/database override: fixed Compose layout and private volume.
- if grep -Eq '^[[:space:]]*(PORT|STUDIO_DB|NODE_OPTIONS|STUDIO_IMAGE|STUDIO_ENV_FILE)[[:space:]]*=' "$envfile"; then fail 'Reserved runtime settings must not be in studio.env'; fi
+ if grep -Eq '^[[:space:]]*(PORT|STUDIO_DB|NODE_OPTIONS|STUDIO_IMAGE|STUDIO_ENV_FILE|STUDIO_RELEASE_SHA)[[:space:]]*=' "$envfile"; then fail 'Reserved runtime settings must not be in studio.env'; fi
 }
 installed(){
  local expected=${1:-$sha}
@@ -106,7 +106,7 @@ case "${1:-preflight}" in
   gate
   docker build --label "org.opencontainers.image.revision=$sha" -t "$STUDIO_IMAGE" -f "$repo/studio/Dockerfile" "$repo"
   compose config --quiet
-  docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges --memory 128m --env-file "$envfile" "$STUDIO_IMAGE" node --input-type=module -e "import {configuration} from '/app/config.mjs'; configuration();"
+  docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges --memory 128m --env-file "$envfile" -e STUDIO_RELEASE_SHA="$sha" "$STUDIO_IMAGE" node --input-type=module -e "import {configuration} from '/app/config.mjs'; configuration();"
   backup "$oldsha"
   # Backup has been verified; do not touch any other Compose project or Nginx/DNS.
   compose up -d --no-deps --no-build --pull never studio
@@ -140,10 +140,47 @@ case "${1:-preflight}" in
   chmod -R go-rwx "$out"
   printf 'Private bundle: %s\n' "$out"
  ;;
+ publisher-enable)
+  [[ ${2:-} == --confirm-enable ]] || fail 'Explicit --confirm-enable required'
+  installed; resources
+  exec 9>"$base/private/operation.lock"; flock -n 9 || fail 'Another Kian operation is running'
+  [[ -f $base/private/publisher-rehearsal.json && ! -L $base/private/publisher-rehearsal.json ]] || fail 'Complete publisher rehearsal first'
+  [[ $(stat -c '%u:%a' "$base/private/publisher-rehearsal.json") == '0:600' ]] || fail 'Invalid rehearsal proof permissions'
+  python3 - "$base/private/publisher-rehearsal.json" "$sha" <<'PY'
+import datetime,json,re,sys
+m=json.load(open(sys.argv[1]))
+assert m["commit"]==sys.argv[2] and set(m["targets"])=={"en","fa","de"}
+assert all(re.fullmatch(r"dpl_[A-Za-z0-9]+",t["candidate"]) for t in m["targets"].values())
+stamp=datetime.datetime.fromisoformat(m["verified_at"].replace("Z","+00:00"))
+assert datetime.timedelta(0)<=datetime.datetime.now(datetime.timezone.utc)-stamp<=datetime.timedelta(hours=24)
+PY
+  [[ -f $base/config/publication.env && ! -L $base/config/publication.env && $(stat -c '%u:%a' "$base/config/publication.env") == '0:600' ]] || fail 'Missing protected publisher config'
+  for kind in service timer; do cmp -s "$repo/studio/deploy/kian-studio-publication.$kind.example" "/etc/systemd/system/kian-studio-publication.$kind" || fail 'Install exact reviewed publication units first'; done
+  backup
+  prior=$(mktemp "$base/config/studio.env.before-publisher.XXXXXX"); cp -p "$envfile" "$prior"
+  next=$(mktemp "$base/config/studio.env.publisher.XXXXXX")
+  awk '!/^[[:space:]]*STUDIO_PUBLICATION_ENABLED[[:space:]]*=/' "$envfile" > "$next"
+  printf '\nSTUDIO_PUBLICATION_ENABLED=1\n' >> "$next"
+  chmod 600 "$next"; mv -f "$next" "$envfile"
+  ready=0
+  if compose up -d --no-deps --force-recreate --no-build --pull never studio; then
+   for i in $(seq 1 30); do if probe; then ready=1; break; fi; sleep 2; done
+  fi
+  if [[ $ready != 1 ]]; then
+   cp -p "$prior" "$envfile"; compose up -d --no-deps --force-recreate --no-build --pull never studio || true
+   fail 'Publisher activation failed; prior config restored, inspect runtime'
+  fi
+  if ! systemctl enable --now kian-studio-publication.timer; then
+   systemctl disable --now kian-studio-publication.timer || true
+   cp -p "$prior" "$envfile"; compose up -d --no-deps --force-recreate --no-build --pull never studio || true
+   fail 'Timer activation failed; prior config restored'
+  fi
+  printf 'PUBLISHER ENABLED; owner must explicitly approve a publication.\n'
+ ;;
  status)
   installed
   compose ps; probe
   container=$(compose ps -q studio); docker stats --no-stream "$container"
  ;;
- *) fail 'Use preflight | init-config | install --confirm-new-install | update --confirm-update | import | backup | export ID | status';;
+ *) fail 'Use preflight | init-config | install --confirm-new-install | update --confirm-update | import | backup | export ID | publisher-enable --confirm-enable | status';;
 esac
