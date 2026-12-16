@@ -112,3 +112,25 @@ html.motion-ready #page-articles .editorial-card.fade-up:not(.visible){opacity:0
  #page-articles .editorial-card:nth-child(1 of :not([hidden])) .journal-index-title{font-size:clamp(1.6rem,2.6vw,2.3rem)}
  #page-articles .editorial-cover-link{border:0}
 }
+
+
+/* Align the portfolio index with the mobile journal. */
+@media(max-width:720px){
+ #page-articles .article-index-hero{text-align:start;padding-block:8px 16px}
+ #page-articles .journal-signature,#page-articles .journal-links{justify-content:flex-start;gap:12px}
+ #page-articles .journal-signature:before,#page-articles .journal-signature:after{display:none}
+ #page-articles .article-index-hero h1{font-size:clamp(1.9rem,8vw,2.8rem);margin-inline:0;text-wrap:initial}
+ #page-articles .editorial-grid{gap:0}
+ #page-articles .editorial-card{display:grid;grid-template-columns:clamp(94px,29vw,140px) minmax(0,1fr);align-items:start;gap:12px;padding:14px 0;border:0;border-block-end:1px solid var(--rule);border-radius:0;background:transparent;box-shadow:none}
+ #page-articles .editorial-cover-link{border:0;border-radius:8px}
+ #page-articles .article-cover-frame{aspect-ratio:1}
+ #page-articles .article-cover-art{padding:10px}
+ #page-articles .article-cover-art .cover-art-label{font-size:.68rem}
+ #page-articles .editorial-copy{padding:0;gap:5px;justify-content:start}
+ #page-articles .editorial-card :is(.article-title,.journal-index-title){font-size:clamp(1rem,4.4vw,1.3rem);line-height:1.4}
+ #page-articles .journal-index-title a{text-wrap:initial;line-height:1.4;padding:0}
+ #page-articles .editorial-card .article-summary{font-size:.79rem;line-height:1.5;-webkit-line-clamp:2}
+ #page-articles .editorial-card .article-cats{gap:8px;font-size:.7rem}
+ #page-articles .editorial-card .article-meta{font-size:.72rem}
+ #page-articles .editorial-actions{border:0;padding:0;margin:0}
+}
