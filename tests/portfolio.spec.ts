@@ -152,14 +152,19 @@ test('mobile menu dismisses outside, on scroll, Escape and navigation in all loc
 
 test('contact has one horizontal icon-only row, original destinations and working form layout in three languages',async({page})=>{
  test.setTimeout(90000);
- const labels=['Telegram','GitHub profile','Instagram profile','WhatsApp contact','LinkedIn profile','X profile'];
- for(const port of [4322,4323,4324]){
+ const labelsByLanguage={
+  en:['Telegram','GitHub profile','Instagram profile','WhatsApp contact','LinkedIn profile','X profile'],
+  de:['Telegram','GitHub-Profil','Instagram-Profil','WhatsApp-Kontakt','LinkedIn-Profil','X-Profil'],
+  fa:['Telegram','پروفایل گیت‌هاب','پروفایل اینستاگرام','تماس در واتساپ','پروفایل لینکدین','پروفایل X'],
+ };
+ for(const [lang,port] of [['en',4322],['de',4323],['fa',4324]] as const){
   await ready(page,'http://127.0.0.1:'+port+'/contact/');
+  await expect(page.locator('html')).toHaveAttribute('lang',lang);
   const row=page.locator('.contact-social-row'),icons=row.locator('a');
   await expect(row).toHaveCount(1);await expect(icons).toHaveCount(6);
   await expect(row.locator('a[href^="mailto:"]')).toHaveCount(0);
   await expect(row.locator('a[href="https://t.me/shayranir"]')).toHaveCount(1);
-  expect(await icons.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')))).toEqual(labels);
+  expect(await icons.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')))).toEqual(labelsByLanguage[lang]);
   await expect(row.locator('a[href^="https://wa.me/"]')).toHaveCount(1);
   for(const width of [320,360,390,1280]){
    await page.setViewportSize({width,height:844});
