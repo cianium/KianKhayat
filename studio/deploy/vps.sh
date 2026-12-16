@@ -106,7 +106,7 @@ case "${1:-preflight}" in
   gate
   docker build --label "org.opencontainers.image.revision=$sha" -t "$STUDIO_IMAGE" -f "$repo/studio/Dockerfile" "$repo"
   compose config --quiet
-  docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges --memory 128m --env-file "$envfile" "$STUDIO_IMAGE" node --input-type=module -e "import {configuration} from '/app/config.mjs'; configuration();"
+  docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges --memory 128m --env-file "$envfile" -e STUDIO_RELEASE_SHA="$sha" "$STUDIO_IMAGE" node --input-type=module -e "import {configuration} from '/app/config.mjs'; configuration();"
   backup "$oldsha"
   # Backup has been verified; do not touch any other Compose project or Nginx/DNS.
   compose up -d --no-deps --no-build --pull never studio

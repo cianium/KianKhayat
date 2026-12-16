@@ -8,7 +8,7 @@ const now=()=>new Date().toISOString();
 const validSha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s);
 const validDigest=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const validDeployment=s=>typeof s==='string'&&/^dpl_[A-Za-z0-9]{1,100}$/.test(s);
-const reasons=new Set(['resource-limit','export-failed','build-failed','package-failed','stage-failed','verification-failed','promotion-failed','public-check-failed','worker-interrupted','cancelled','operator-reconciled']);
+const reasons=new Set(['resource-limit','export-failed','build-failed','package-failed','stage-failed','verification-failed','promotion-failed','public-check-failed','worker-interrupted','cancelled','operator-reconciled','baseline-changed']);
 function require(ok,message){if(!ok)throw Error(message)}
 export function initPublicationJobs(db,portfolio){
  db.exec(`
@@ -57,8 +57,8 @@ export function initPublicationJobs(db,portfolio){
     const release=portfolio.get(releaseId);require(release&&release.digest===expected,'Approved release mismatch');
     const running=db.prepare("SELECT id,release_id,digest,commit_sha FROM publication_jobs WHERE state IN ('"+active.join("','")+"')").get();
     if(running){require(running.release_id===releaseId&&running.digest===expected&&running.commit_sha===commit,'Another publication is active');return get(running.id)}
-    const existing=db.prepare("SELECT id FROM publication_jobs WHERE release_id=? AND digest=? AND commit_sha=? AND state='published' ORDER BY id DESC LIMIT 1").get(releaseId,expected,commit);
-    if(existing)return get(existing.id);
+    const existing=db.prepare("SELECT id,release_id,digest,commit_sha FROM publication_jobs WHERE state='published' ORDER BY id DESC LIMIT 1").get();
+    if(existing&&existing.release_id===releaseId&&existing.digest===expected&&existing.commit_sha===commit)return get(existing.id);
     // Retrying a failed or cancelled job requires an explicit new enqueue by the owner.
     const stamp=now(),result=db.prepare("INSERT INTO publication_jobs(release_id,digest,commit_sha,actor,state,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?)").run(releaseId,expected,commit,actor,stamp,stamp);
     const id=Number(result.lastInsertRowid);event(id,'queued');return get(id);
@@ -107,7 +107,7 @@ export function initPublicationJobs(db,portfolio){
     const job=claimed(id,token);require(reasons.has(reason),'Invalid failure reason');
     // Once promotion starts, a failed/ambiguous network response must not be interpreted
     // as no production change. Hold the queue until an operator reconciles all domains.
-    return set(id,['promoting','public-check'].includes(job.state)?'recovery-required':'failed',reason,true);
+    return set(id,reason==='baseline-changed'||['promoting','public-check'].includes(job.state)?'recovery-required':'failed',reason,true);
    });
   },
   cancel(id){

@@ -44,7 +44,8 @@ export async function publishNext(queue,adapter,installedCommit){
    queue.attest(id,token,lang,candidates[lang].candidate,'public-check');
   }
   return advance('published');
- }catch{
+ }catch(error){
+  if(error?.code==='PUBLICATION_BASELINE_CHANGED')reason='baseline-changed';
   // Never report raw exception text (it may contain command output or credentials).
   // Ambiguous promotion failure is intentionally NOT automatically retried.
   return queue.fail(id,token,reason);

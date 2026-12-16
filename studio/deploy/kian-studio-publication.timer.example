@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the Kian Studio publication queue
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=30s
+AccuracySec=5s
+Unit=kian-studio-publication.service
+
+[Install]
+WantedBy=timers.target
