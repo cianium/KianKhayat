@@ -104,3 +104,22 @@ test('scheduled immutable snapshot is not claimed before UTC time and can be can
  db.prepare('UPDATE publication_schedule SET not_before=? WHERE job_id=?').run('2020-01-01T00:00:00.000Z',j.id);
  assert.equal(q.claim().job.id,j.id);
 });
+
+test('partial promotion recovery is owner requested, durable and only clears after verified restoration',t=>{
+ const {q,promote,enqueue}=fixture(t),c=promote();
+ q.attest(c.id,c.token,'en','dpl_newen','promoting');
+ q.fail(c.id,c.token,'promotion-failed');
+ assert.equal(q.claimRecovery(),null);
+ assert.equal(q.requestRecovery(c.id,'owner').state,'requested');
+ assert.equal(q.claimRecovery().job.id,c.id);assert.equal(q.claimRecovery(),null);
+ assert.equal(q.finishRecovery(c.id,false).state,'recovery-required');
+ assert.equal(q.recovery(c.id).state,'failed');assert.equal(q.claimRecovery(),null);
+ q.requestRecovery(c.id,'owner');q.claimRecovery();
+ assert.equal(q.finishRecovery(c.id,true).reason,'previous-restored');
+ assert.equal(q.recovery(c.id).state,'verified');assert.notEqual(enqueue().id,c.id);
+});
+test('recovery cannot be requested when prior deployment IDs are missing',t=>{
+ const {q,stage}=fixture(t),c=stage();
+ q.fail(c.id,c.token,'baseline-changed');
+ assert.throws(()=>q.requestRecovery(c.id,'owner'),/baselines/);
+});

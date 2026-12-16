@@ -167,7 +167,7 @@ export function createStudio(config,store){
     }catch(error){return plain(res,error.message==='Revision conflict'?409:400,'Upload rejected')}finally{uploadBusy=false}
    }
    if(get&&path==='/')return send(res,200,view.dashboard(store.list(),session,store.catalog.list(),store.catalog.mediaList()));
-   if(get&&path==='/portfolio'){let current;try{current=store.portfolio.current()}catch{}return send(res,200,view.portfolioPage(current,store.portfolio.list(),session,url.searchParams.get('approved'),{enabled:config.publicationEnabled===true,issues:current?publicationIssues(current.payload):[],jobs:store.publication.list().map(job=>({...job,targets:store.publication.targets(job.id),events:store.publication.events(job.id)})),queued:url.searchParams.get('queued'),problem:url.searchParams.get('problem')}))}
+   if(get&&path==='/portfolio'){let current;try{current=store.portfolio.current()}catch{}return send(res,200,view.portfolioPage(current,store.portfolio.list(),session,url.searchParams.get('approved'),{enabled:config.publicationEnabled===true,issues:current?publicationIssues(current.payload):[],jobs:store.publication.list().map(job=>({...job,targets:store.publication.targets(job.id),events:store.publication.events(job.id),recovery:store.publication.recovery(job.id)})),queued:url.searchParams.get('queued'),problem:url.searchParams.get('problem')}))}
    if(get&&path==='/inventory')return send(res,200,view.inventory(store.catalog.list(),store.catalog.mediaList(),session));
    if(get&&path==='/media')return send(res,200,view.mediaPage(store.catalog.mediaList(),session));
    if(get&&path==='/profile')return send(res,200,view.profilePage(store.catalog.get('profile','owner'),session,{saved:url.searchParams.get('saved')==='1'}));
@@ -378,6 +378,13 @@ export function createStudio(config,store){
      if(action==='approve')return redirect(res,'/portfolio?approved='+id);
      try{const job=store.publication.enqueue(id,form.get('digest'),config.publicationCommit,session.subject,scheduledAt);return redirect(res,'/portfolio?queued='+job.id)}
      catch{return redirect(res,'/portfolio?approved='+id+'&problem=queue')}
+    }
+    if(path==='/portfolio/recover'){
+     if(config.publicationEnabled!==true)return plain(res,503,'Publication worker is not enabled');
+     const raw=form.get('job');
+     if(form.get('confirm')!=='1'||!/^[1-9][0-9]{0,11}$/.test(raw||''))return plain(res,400,'Explicit recovery approval required');
+     try{store.publication.requestRecovery(Number(raw),session.subject);return redirect(res,'/portfolio')}
+     catch{return plain(res,409,'Recovery requires all three recorded baselines')}
     }
     if(path==='/portfolio/restore'){
      if(config.publicationEnabled!==true)return plain(res,503,'Publication worker is not enabled');

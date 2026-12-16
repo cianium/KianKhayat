@@ -9,7 +9,7 @@ const now=()=>new Date().toISOString();
 const validSha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s);
 const validDigest=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const validDeployment=s=>typeof s==='string'&&/^dpl_[A-Za-z0-9]{1,100}$/.test(s);
-const reasons=new Set(['resource-limit','export-failed','build-failed','package-failed','stage-failed','verification-failed','promotion-failed','public-check-failed','worker-interrupted','cancelled','operator-reconciled','baseline-changed']);
+const reasons=new Set(['resource-limit','export-failed','build-failed','package-failed','stage-failed','verification-failed','promotion-failed','public-check-failed','worker-interrupted','cancelled','operator-reconciled','baseline-changed','previous-restored']);
 function require(ok,message){if(!ok)throw Error(message)}
 export function initPublicationJobs(db,portfolio){
  db.exec(`
@@ -20,6 +20,7 @@ export function initPublicationJobs(db,portfolio){
  claim_hash TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, reason TEXT
  );
  CREATE UNIQUE INDEX IF NOT EXISTS publication_one_active ON publication_jobs((1)) WHERE state IN ('queued','exporting','building','packaging','staging','verifying','promoting','public-check','recovery-required');
+ CREATE TABLE IF NOT EXISTS publication_recovery (job_id INTEGER PRIMARY KEY REFERENCES publication_jobs(id), actor TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('requested','running','failed','verified')), requested_at TEXT NOT NULL, updated_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS publication_schedule (job_id INTEGER PRIMARY KEY REFERENCES publication_jobs(id), not_before TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS publication_events (
  id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES publication_jobs(id),
@@ -38,6 +39,7 @@ export function initPublicationJobs(db,portfolio){
  const tx=fn=>{db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result}catch(error){db.exec('ROLLBACK');throw error}};
  const select='SELECT id,release_id,digest,commit_sha,actor,state,created_at,updated_at,reason,(SELECT not_before FROM publication_schedule WHERE job_id=publication_jobs.id) AS not_before FROM publication_jobs';
  const get=id=>db.prepare(select+' WHERE id=?').get(id);
+ const recovery=id=>db.prepare('SELECT job_id,state,requested_at,updated_at,attempts FROM publication_recovery WHERE job_id=?').get(id);
  const targets=id=>db.prepare('SELECT language,previous_id,candidate_id,verified,promoted,public_verified FROM publication_targets WHERE job_id=? ORDER BY language').all(id);
  const events=id=>db.prepare('SELECT state,reason,created_at FROM publication_events WHERE job_id=? ORDER BY id').all(id);
  const event=(id,state,reason=null)=>db.prepare('INSERT INTO publication_events(job_id,state,reason,created_at) VALUES(?,?,?,?)').run(id,state,reason,now());
@@ -52,7 +54,7 @@ export function initPublicationJobs(db,portfolio){
  };
  const complete=(id,field)=>{const rows=targets(id);return rows.length===3&&rows.every(r=>r[field]===1)};
  return {
-  get,targets,events,
+  get,targets,events,recovery,
   list:()=>db.prepare(select+' ORDER BY id DESC LIMIT 50').all(),
   enqueue(releaseId,expected,commit,actor,scheduledAt=null){
    const notBefore=parsePublicationTime(scheduledAt);
@@ -125,10 +127,36 @@ export function initPublicationJobs(db,portfolio){
     return set(id,['promoting','public-check'].includes(job.state)?'recovery-required':'failed','worker-interrupted',true);
    });
   },
+  requestRecovery(id,actor){
+   require(typeof actor==='string'&&actor.length>0&&actor.length<=255,'Invalid actor');
+   return tx(()=>{
+    require(get(id)?.state==='recovery-required'&&targets(id).length===3,'Recovery requires three recorded baselines');
+    const old=recovery(id);if(old&&['requested','running'].includes(old.state))return old;
+    const stamp=now();
+    db.prepare("INSERT INTO publication_recovery(job_id,actor,state,requested_at,updated_at) VALUES(?,?,'requested',?,?) ON CONFLICT(job_id) DO UPDATE SET actor=excluded.actor,state='requested',requested_at=excluded.requested_at,updated_at=excluded.updated_at").run(id,actor,stamp,stamp);
+    event(id,'recovery-required','recovery-requested');return recovery(id);
+   });
+  },
+  claimRecovery(){
+   return tx(()=>{
+    const r=db.prepare("SELECT job_id FROM publication_recovery WHERE state='requested' AND EXISTS(SELECT 1 FROM publication_jobs WHERE id=job_id AND state='recovery-required') ORDER BY job_id LIMIT 1").get();if(!r)return null;
+    db.prepare("UPDATE publication_recovery SET state='running',updated_at=?,attempts=attempts+1 WHERE job_id=?").run(now(),r.job_id);
+    event(r.job_id,'recovery-required','recovery-started');return {job:get(r.job_id),targets:targets(r.job_id)};
+   });
+  },
+  finishRecovery(id,verified){
+   // Trusted host worker only, after validating all three public aliases and old content.
+   return tx(()=>{
+    require(get(id)?.state==='recovery-required'&&recovery(id)?.state==='running'&&typeof verified==='boolean','Recovery not running');
+    db.prepare("UPDATE publication_recovery SET state=?,updated_at=? WHERE job_id=?").run(verified?'verified':'failed',now(),id);
+    if(verified)return set(id,'failed','previous-restored',true);
+    event(id,'recovery-required','recovery-failed');return get(id);
+   });
+  },
   reconcile(id){
    // Trusted host operator only: verify or restore all production domains externally.
    // Do not falsely mark a release published based on an acknowledgement.
-   return tx(()=>{require(get(id)?.state==='recovery-required','Recovery not required');return set(id,'failed','operator-reconciled',true)});
+   return tx(()=>{require(get(id)?.state==='recovery-required','Recovery not required');db.prepare("UPDATE publication_recovery SET state='failed',updated_at=? WHERE job_id=? AND state IN ('requested','running')").run(now(),id);return set(id,'failed','operator-reconciled',true)});
   }
  };
 }

@@ -51,3 +51,12 @@ export async function publishNext(queue,adapter,installedCommit){
   return queue.fail(id,token,reason);
  }
 }
+
+export async function recoverNext(queue,adapter){
+ if(typeof adapter.recoverPrevious!=='function')throw Error('Missing recovery adapter');
+ const recovery=queue.claimRecovery();if(!recovery)return null;
+ try{
+  await adapter.recoverPrevious(recovery.job,recovery.targets);
+  return queue.finishRecovery(recovery.job.id,true);
+ }catch{return queue.finishRecovery(recovery.job.id,false)}
+}

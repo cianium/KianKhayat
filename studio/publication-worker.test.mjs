@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {initPublicationJobs} from './publication-jobs.mjs';
-import {publishNext} from './publication-worker.mjs';
+import {publishNext,recoverNext} from './publication-worker.mjs';
 function fixture(t,fail=''){
  const db=new DatabaseSync(':memory:');
  db.exec('PRAGMA foreign_keys=ON; CREATE TABLE portfolio_releases(id INTEGER PRIMARY KEY,digest TEXT NOT NULL)');
@@ -51,4 +51,15 @@ test('unexpected external alias change before promotion is not treated as an ord
  const result=await publishNext(f.q,f.adapter,f.sha);
  assert.equal(result.state,'recovery-required');assert.equal(result.reason,'baseline-changed');
  assert(!f.calls.some(c=>c.startsWith('promote:')));
+});
+
+test('worker recovery is only executed after explicit request and remains blocked on failure',async t=>{
+ const f=fixture(t,'promote:fa'),job=await publishNext(f.q,f.adapter,f.sha);
+ let called=0;
+ const adapter={recoverPrevious:async(j,rows)=>{called++;assert.equal(j.id,job.id);assert.equal(rows.length,3);throw Error('unknown alias')}};
+ assert.equal(await recoverNext(f.q,adapter),null);assert.equal(called,0);
+ f.q.requestRecovery(job.id,'owner');
+ assert.equal((await recoverNext(f.q,adapter)).state,'recovery-required');assert.equal(called,1);
+ f.q.requestRecovery(job.id,'owner');
+ assert.equal((await recoverNext(f.q,{recoverPrevious:async()=>{}})).reason,'previous-restored');
 });

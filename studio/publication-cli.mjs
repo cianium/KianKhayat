@@ -9,10 +9,14 @@ try{
  const store=openStore(process.env.STUDIO_DB||'/data/studio.sqlite');
  try{
   const q=store.publication,{action,id,token,language,previous,candidate,stage,next,reason}=input;
-  if(action!=='claim'&&action!=='list'&&(!Number.isSafeInteger(id)||id<1))throw Error('Invalid job ID');
+  if(!['claim','claimRecovery','list'].includes(action)&&(!Number.isSafeInteger(id)||id<1))throw Error('Invalid job ID');
   let result;
   switch(action){
    case 'claim': result=q.claim();break;
+   case 'claimRecovery': result=q.claimRecovery();break;
+   case 'recovery': result=q.recovery(id);break;
+   case 'finishRecovery': result=q.finishRecovery(id,input.verified);break;
+   case 'interrupt': result=q.interrupt(id);break;
    case 'list': result=q.list();break;
    case 'get': result=q.get(id);break;
    case 'targets': result=q.targets(id);break;
