@@ -51,4 +51,17 @@ html[dir=rtl] .privacy-hero h1{line-height:1.35}
 
 .footer-brand-dot{color:var(--primary)}
 
-.ga4-controls{max-width:70rem;margin:1rem auto;padding:1rem;border:1px solid currentColor;border-radius:.75rem;line-height:1.6;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}.ga4-controls p{flex-basis:100%;margin:0}.ga4-controls button,.ga4-controls a{font:inherit;color:inherit;padding:.45rem .8rem;border:1px solid currentColor;border-radius:.5rem;background:transparent;cursor:pointer}.ga4-controls [hidden]{display:none!important}
+/* First-visit cookie notice: out of document flow, equal consent actions, shared theme. */
+.ga4-controls{position:fixed;z-index:1100;inset-inline:16px;inset-block-end:calc(16px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100% - 32px));margin-inline:auto;padding:20px;max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 12px 40px rgba(0,0,0,.24);display:grid;gap:12px;line-height:1.55}
+.ga4-controls[hidden],.ga4-controls [hidden]{display:none!important}
+.ga4-controls h2{font-size:1.12rem;line-height:1.4;margin:0;color:var(--text)}
+.ga4-controls p{font-size:.875rem;line-height:1.65;color:var(--text-2);margin:0;overflow-wrap:anywhere}
+.ga4-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ga4-actions button{min-height:44px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:9px;background:var(--bg);color:var(--text);font:inherit;font-size:.85rem;font-weight:650;line-height:1.4;overflow-wrap:anywhere;cursor:pointer}
+.ga4-actions button:hover{border-color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
+.ga4-controls a,.site-footer .ga4-settings{color:var(--text-2);text-decoration:underline;text-underline-offset:3px;font-size:.83rem}
+.ga4-controls a{justify-self:start;display:inline-flex;align-items:center;min-height:44px}
+.site-footer .ga4-settings{font-family:inherit;text-align:start;padding:0;justify-content:flex-start;background:none;border:0;border-radius:4px;cursor:pointer;min-height:44px}
+.ga4-controls :focus-visible,.site-footer .ga4-settings:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
+@media(min-width:700px){.ga4-controls{inset-inline-start:auto;inset-inline-end:24px;margin:0}}
+@media(max-width:480px){.ga4-controls{inset-inline:12px;width:calc(100% - 24px);inset-block-end:calc(12px + env(safe-area-inset-bottom,0px));padding:16px;gap:10px}}

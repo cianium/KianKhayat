@@ -31,7 +31,7 @@ export const privacyPolicy = {
       [
         "analytics",
         "Journal statistics",
-        "The journal stores aggregate article request counts by article and day. The code excludes recognizable crawlers and prefetch requests where possible. Its statistics table does not store individual IP addresses or reader identifiers. Daily maintenance removes counts older than approximately 90 days; this does not establish a retention period for hosting or access logs. Optional Google Analytics (Google) records public page views and résumé download clicks only after opt-in, using pseudonymous cookie identifiers and technical connection data. Advertising signals are disabled. Consent expires after 90 days and can be withdrawn in Analytics preferences on each site. Google retention and international processing are subject to its settings and privacy policy (https://policies.google.com/privacy)."
+        "The journal stores aggregate article request counts by article and day. The code excludes recognizable crawlers and prefetch requests where possible. Its statistics table does not store individual IP addresses or reader identifiers. Daily maintenance removes counts older than approximately 90 days; this does not establish a retention period for hosting or access logs. Optional Google Analytics (Google) records public page views and résumé download clicks only after opt-in, using pseudonymous cookie identifiers and technical connection data. Advertising signals are disabled. Consent expires after 90 days and can be withdrawn in Cookie settings on each site. Google retention and international processing are subject to its settings and privacy policy (https://policies.google.com/privacy)."
       ],
       [
         "retention",
@@ -85,7 +85,7 @@ export const privacyPolicy = {
       [
         "analytics",
         "Journal-Statistik",
-        "Das Journal speichert aggregierte Anfragen pro Artikel und Tag. Erkennbare Bots und Vorabrufe werden nach Möglichkeit ausgeschlossen. Die Statistiktabelle speichert keine einzelnen IP-Adressen oder Leserkennungen. Die tägliche Wartung entfernt Zähler nach ungefähr 90 Tagen; dies bestimmt nicht die Aufbewahrungsdauer von Hosting- oder Zugriffsprotokollen. Optionale Google Analytics erfasst öffentliche Seitenaufrufe und Klicks auf den Lebenslauf erst nach Einwilligung, mit pseudonymen Cookie-Kennungen und technischen Verbindungsdaten. Werbesignale sind deaktiviert. Die Einwilligung endet nach 90 Tagen und kann auf jeder Website in den Analyse-Einstellungen widerrufen werden. Googles Datenschutzhinweise: https://policies.google.com/privacy."
+        "Das Journal speichert aggregierte Anfragen pro Artikel und Tag. Erkennbare Bots und Vorabrufe werden nach Möglichkeit ausgeschlossen. Die Statistiktabelle speichert keine einzelnen IP-Adressen oder Leserkennungen. Die tägliche Wartung entfernt Zähler nach ungefähr 90 Tagen; dies bestimmt nicht die Aufbewahrungsdauer von Hosting- oder Zugriffsprotokollen. Optionale Google Analytics erfasst öffentliche Seitenaufrufe und Klicks auf den Lebenslauf erst nach Einwilligung, mit pseudonymen Cookie-Kennungen und technischen Verbindungsdaten. Werbesignale sind deaktiviert. Die Einwilligung endet nach 90 Tagen und kann auf jeder Website in den Cookie-Einstellungen widerrufen werden. Googles Datenschutzhinweise: https://policies.google.com/privacy."
       ],
       [
         "retention",
@@ -139,7 +139,7 @@ export const privacyPolicy = {
       [
         "analytics",
         "آمار بازدید ژورنال",
-        "ژورنال تعداد تجمیعی درخواست‌ها را به تفکیک مقاله و روز ذخیره می‌کند. درخواست‌های ربات‌های قابل‌شناسایی و پیش‌بارگذاری تا حد امکان از شمارش کنار گذاشته می‌شوند. جدول آمار، نشانی IP یا شناسه اختصاصی خواننده را ذخیره نمی‌کند. فرایند نگهداری روزانه شمارنده‌های قدیمی‌تر از حدود ۹۰ روز را حذف می‌کند؛ این مدت برای لاگ‌های میزبانی یا دسترسی تعیین نشده است. گوگل آنالیتیکس اختیاری فقط پس از رضایت، بازدید صفحات عمومی و کلیک دانلود رزومه را با شناسه مستعار کوکی و اطلاعات فنی اتصال ثبت می‌کند. سیگنال تبلیغاتی غیرفعال است. رضایت پس از ۹۰ روز منقضی می‌شود و در تنظیمات آمار هر سایت قابل لغو است. سیاست گوگل: https://policies.google.com/privacy."
+        "ژورنال تعداد تجمیعی درخواست‌ها را به تفکیک مقاله و روز ذخیره می‌کند. درخواست‌های ربات‌های قابل‌شناسایی و پیش‌بارگذاری تا حد امکان از شمارش کنار گذاشته می‌شوند. جدول آمار، نشانی IP یا شناسه اختصاصی خواننده را ذخیره نمی‌کند. فرایند نگهداری روزانه شمارنده‌های قدیمی‌تر از حدود ۹۰ روز را حذف می‌کند؛ این مدت برای لاگ‌های میزبانی یا دسترسی تعیین نشده است. گوگل آنالیتیکس اختیاری فقط پس از رضایت، بازدید صفحات عمومی و کلیک دانلود رزومه را با شناسه مستعار کوکی و اطلاعات فنی اتصال ثبت می‌کند. سیگنال تبلیغاتی غیرفعال است. رضایت پس از ۹۰ روز منقضی می‌شود و در تنظیمات کوکی‌های هر سایت قابل لغو است. سیاست گوگل: https://policies.google.com/privacy."
       ],
       [
         "retention",
