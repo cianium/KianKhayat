@@ -14,7 +14,7 @@ for cmd in docker git curl flock ss awk stat df install grep free python3 sha256
 docker compose version >/dev/null || fail 'Docker Compose v2 required'
 sha=$(git -C "$repo" rev-parse HEAD)
 [[ $sha =~ ^[a-f0-9]{40}$ ]] || fail 'Invalid checkout SHA'
-export STUDIO_ENV_FILE="$envfile" STUDIO_IMAGE="kian-studio:$sha"
+export STUDIO_ENV_FILE="$envfile" STUDIO_IMAGE="kian-studio:$sha" STUDIO_RELEASE_SHA="$sha"
 compose(){ docker compose --project-name "$project" --project-directory "$repo/studio" --env-file "$envfile" -f "$repo/studio/compose.yaml" "$@"; }
 gate(){
  [[ -z $(git -C "$repo" status --porcelain --untracked-files=no) ]] || fail 'Tracked checkout has modifications'
@@ -33,7 +33,7 @@ resources(){
 check_env(){
  [[ -f $envfile && ! -L $envfile && $(stat -c '%u:%a' "$envfile") == '0:600' ]] || fail "Create root-owned mode-600 $envfile"
  # No arbitrary port/database override: fixed Compose layout and private volume.
- if grep -Eq '^[[:space:]]*(PORT|STUDIO_DB|NODE_OPTIONS|STUDIO_IMAGE|STUDIO_ENV_FILE)[[:space:]]*=' "$envfile"; then fail 'Reserved runtime settings must not be in studio.env'; fi
+ if grep -Eq '^[[:space:]]*(PORT|STUDIO_DB|NODE_OPTIONS|STUDIO_IMAGE|STUDIO_ENV_FILE|STUDIO_RELEASE_SHA)[[:space:]]*=' "$envfile"; then fail 'Reserved runtime settings must not be in studio.env'; fi
 }
 installed(){
  local expected=${1:-$sha}

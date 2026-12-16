@@ -16,6 +16,8 @@ services:
         max-size: "10m"
         max-file: "3"
     env_file: ${STUDIO_ENV_FILE:-.env}
+    environment:
+      STUDIO_RELEASE_SHA: ${STUDIO_RELEASE_SHA:-}
     ports:
       - "127.0.0.1:8085:8080"
     volumes:

@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {initPublicationJobs} from './publication-jobs.mjs';
+import {publishNext} from './publication-worker.mjs';
+function fixture(t,fail=''){
+ const db=new DatabaseSync(':memory:');
+ db.exec('PRAGMA foreign_keys=ON; CREATE TABLE portfolio_releases(id INTEGER PRIMARY KEY,digest TEXT NOT NULL)');
+ const digest='a'.repeat(64),sha='b'.repeat(40);
+ db.prepare('INSERT INTO portfolio_releases VALUES(?,?)').run(1,digest);
+ const q=initPublicationJobs(db,{get:id=>db.prepare('SELECT * FROM portfolio_releases WHERE id=?').get(id)});
+ t.after(()=>db.close());
+ const job=q.enqueue(1,digest,sha,'owner'),calls=[];
+ const call=name=>{calls.push(name);if(name===fail)throw Error('private credential must never leak')};
+ const adapter={
+  preflight:async()=>call('preflight'),backup:async()=>call('backup'),
+  export:async()=>{call('export');return 'bundle'},
+  build:async(j,b)=>{assert.equal(b,'bundle');call('build');return 'build'},
+  package:async(j,b)=>{assert.equal(b,'build');call('package');return 'package'},
+  stage:async(j,p,l)=>{assert.equal(p,'package');call('stage:'+l);return {previous:'dpl_old'+l,candidate:'dpl_new'+l}},
+  verify:async(j,b,l)=>call('verify:'+l),
+  assertBaseline:async(j,l)=>call('baseline:'+l),
+  promote:async(j,l)=>call('promote:'+l),
+  publicCheck:async(j,b,l)=>call('public:'+l)
+ };
+ return {q,job,sha,calls,adapter};
+}
+test('worker publishes only after verified three-language staging and public checks',async t=>{
+ const f=fixture(t),result=await publishNext(f.q,f.adapter,f.sha);
+ assert.equal(result.state,'published');
+ assert.deepEqual(f.calls,['preflight','backup','export','build','package','stage:en','stage:fa','stage:de','verify:en','verify:fa','verify:de','baseline:en','baseline:fa','baseline:de','baseline:en','promote:en','baseline:fa','promote:fa','baseline:de','promote:de','public:en','public:fa','public:de']);
+ assert.equal(await publishNext(f.q,f.adapter,f.sha),null);
+});
+for(const [failure,state,reason] of [['build','failed','build-failed'],['verify:fa','failed','verification-failed'],['baseline:fa','failed','verification-failed'],['promote:fa','recovery-required','promotion-failed'],['public:de','recovery-required','public-check-failed']]){
+ test('worker safely handles '+failure,async t=>{
+  const f=fixture(t,failure),r=await publishNext(f.q,f.adapter,f.sha);
+  assert.equal(r.state,state);assert.equal(r.reason,reason);
+  assert(!JSON.stringify(f.q.events(r.id)).includes('private credential'));
+  if(state==='failed')assert(!f.calls.some(c=>c.startsWith('promote:')));
+  else assert.equal(f.q.claim(),null);
+ });
+}
+test('stale code revision fails before backup or external actions',async t=>{
+ const f=fixture(t),r=await publishNext(f.q,f.adapter,'c'.repeat(40));
+ assert.equal(r.state,'failed');assert.deepEqual(f.calls,[]);
+});
