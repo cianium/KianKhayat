@@ -1,5 +1,21 @@
 {
   "active": false,
   "profile": null,
-  "articles": []
+  "articles": [
+    {
+      "language": "fa",
+      "slug": "building-shayran",
+      "title": "شایران؛ از یک ایده تا ساخت اکوسیستم دیجیتال کسب‌وکارها",
+      "summary": "شایران تنها یک پروژه نرم‌افزاری نیست؛ تلاشی برای بازتعریف نحوه مدیریت کسب‌وکارها در دنیای دیجیتال است. در این مقاله درباره شکل‌گیری شایران، فلسفه توسعه محصولات، چالش‌های مهندسی نرم‌افزار و چشم‌انداز آینده این اکوسیستم می‌نویسم.",
+      "category": "مهندسی نرم‌افزار",
+      "published_at": "2026-12-15T22:48:59.248Z",
+      "original_date": "",
+      "original_published_at": "",
+      "tags": "SHAYRAN, شایران, Software Engineering, Business OS, Digital Transformation, Artificial Intelligence, Automation, Product Design, Kian Khayat",
+      "featured": false,
+      "cover": "/article-media/13/b1369ffd54a60655b981fd1a06e86918fa0a0ced30cb24bc7153180498c1ce30.webp",
+      "cover_alt": "شایران؛ اکوسیستم دیجیتال مدیریت کسب‌وکارها",
+      "cover_mobile": "/article-media/13/b1369ffd54a60655b981fd1a06e86918fa0a0ced30cb24bc7153180498c1ce30.webp"
+    }
+  ]
 }

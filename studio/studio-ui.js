@@ -127,18 +127,43 @@
   articleForm.addEventListener('submit',e=>{if(e.submitter?.formTarget==='_blank')return;if(saving){e.preventDefault();pendingSubmit=e.submitter;return}if(uploadingArticle){e.preventDefault();status.hidden=false;status.textContent='ابتدا بارگذاری رسانه را کامل کن.';return}if(e.submitter?.textContent.trim()==='لغو انتشار'&&!window.confirm('مقاله از دسترس عمومی خارج شود؟')){e.preventDefault();return}submitting=true;clearTimeout(timer)});
   const insert=(kind,src)=>{
    if(writer?.active()){writer.insert(kind,src);return}
-   if(kind==='video'){if(format.value!=='html'){status.hidden=false;status.textContent='برای درج ویدیو از حالت بصری یا HTML استفاده کن.';return}const label=window.prompt('توضیح ویدیو','');if(!label?.trim())return;const el=document.createElement('video');el.src=src;el.controls=true;el.playsInline=true;el.preload='none';el.setAttribute('aria-label',label.trim().slice(0,300));body.setRangeText(el.outerHTML,body.selectionStart,body.selectionEnd,'end');body.dispatchEvent(new Event('input',{bubbles:true}));return}
+   if(kind==='undo'||kind==='redo'){body.focus();document.execCommand(kind);return}
    if(format.value==='plain'){format.value='markdown';sync()}
+   if(kind==='video'||kind==='image'){
+    const video=kind==='video',label=window.prompt(video?'توضیح ویدیو':'متن جایگزین تصویر','');
+    if(label===null||(video&&!label.trim()))return;
+    const el=document.createElement(video?'video':'img');el.src=src;
+    el.setAttribute(video?'aria-label':'alt',label.trim().slice(0,300));
+    if(video){el.controls=true;el.playsInline=true;el.preload='none'}
+    const caption=label.replace(/[\r\n\]]/g,' ').slice(0,300);
+    const markup=format.value==='html'?el.outerHTML:'!['+caption+']('+src+')';
+    body.focus();body.setSelectionRange(body.selectionStart,body.selectionStart);
+    if(!document.execCommand('insertText',false,'\n\n'+markup+'\n\n')){
+     body.setRangeText('\n\n'+markup+'\n\n',body.selectionStart,body.selectionEnd,'end');
+     body.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    return;
+   }
    const start=body.selectionStart,end=body.selectionEnd,selected=body.value.slice(start,end),t=selected||'متن';
    const html=format.value==='html',fence=String.fromCharCode(96).repeat(3),safe=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-   const h={heading:'<h2>'+safe(t)+'</h2>',bold:'<strong>'+safe(t)+'</strong>',italic:'<em>'+safe(t)+'</em>',quote:'<blockquote>'+safe(t)+'</blockquote>',list:'<ul><li>'+safe(t)+'</li></ul>',code:'<pre><code>'+safe(t)+'</code></pre>',table:'<table><thead><tr><th>عنوان</th><th>عنوان</th></tr></thead><tbody><tr><td>متن</td><td>متن</td></tr></tbody></table>',link:'<a href="https://example.com">'+safe(t)+'</a>',image:'<img src="'+safe(src||'')+'" alt="توضیح تصویر">'};
-   const m={heading:'\n## '+t+'\n',bold:'**'+t+'**',italic:'*'+t+'*',quote:'\n> '+t+'\n',list:'\n- '+t+'\n',code:'\n'+fence+'\n'+t+'\n'+fence+'\n',table:'\n| عنوان | عنوان |\n| --- | --- |\n| متن | متن |\n',link:'['+t+'](https://example.com)',image:'\n![توضیح تصویر]('+src+')\n'};
-   body.setRangeText((html?h:m)[kind],start,end,'end');body.focus();body.dispatchEvent(new Event('input',{bubbles:true}));
+   const h={subheading:'<h3>'+safe(t)+'</h3>',insertOrderedList:'<ol><li>'+safe(t)+'</li></ol>',strikeThrough:'<del>'+safe(t)+'</del>',insertHorizontalRule:'<hr>',heading:'<h2>'+safe(t)+'</h2>',bold:'<strong>'+safe(t)+'</strong>',italic:'<em>'+safe(t)+'</em>',quote:'<blockquote>'+safe(t)+'</blockquote>',list:'<ul><li>'+safe(t)+'</li></ul>',code:'<pre><code>'+safe(t)+'</code></pre>',table:'<table><thead><tr><th>عنوان</th><th>عنوان</th></tr></thead><tbody><tr><td>متن</td><td>متن</td></tr></tbody></table>',link:'<a href="https://example.com">'+safe(t)+'</a>',image:'<img src="'+safe(src||'')+'" alt="توضیح تصویر">'};
+   const m={subheading:'\n### '+t+'\n',insertOrderedList:'\n1. '+t+'\n',strikeThrough:'~~'+t+'~~',insertHorizontalRule:'\n\n---\n\n',heading:'\n## '+t+'\n',bold:'**'+t+'**',italic:'*'+t+'*',quote:'\n> '+t+'\n',list:'\n- '+t+'\n',code:'\n'+fence+'\n'+t+'\n'+fence+'\n',table:'\n| عنوان | عنوان |\n| --- | --- |\n| متن | متن |\n',link:'['+t+'](https://example.com)',image:'\n![توضیح تصویر]('+src+')\n'};
+   body.focus();const value=(html?h:m)[kind];
+   if(!document.execCommand('insertText',false,value)){body.setRangeText(value,start,end,'end');body.dispatchEvent(new Event('input',{bubbles:true}))}
   };
   toolbar.addEventListener('click',e=>{const button=e.target.closest('[data-insert]');if(button)insert(button.dataset.insert)});
   const assets=document.querySelector('[data-article-assets]');
+  const media=document.querySelector('#writer-media'),picker=document.createElement('dialog');
+  if(media){
+   picker.className='writer-picker';picker.setAttribute('aria-label','رسانه‌های مقاله');
+   const close=document.createElement('button');close.type='button';close.textContent='بستن ×';
+   close.onclick=()=>picker.close();picker.append(close);media.before(picker);
+   toolbar.querySelector('[data-open-media]').onclick=()=>{picker.append(media);picker.showModal()};
+   picker.onclose=()=>picker.after(media);
+  }
   assets?.addEventListener('click',e=>{
    const image=e.target.closest('[data-asset-insert]'),cover=e.target.closest('[data-asset-cover]'),video=e.target.closest('[data-asset-video]'),slot=e.target.closest('[data-asset-slot]');
+   if(picker.open&&(image||video||slot||cover))picker.close();
    if(image){writer?.showTab('write');insert('image',image.dataset.assetInsert)}
    if(video){writer?.showTab('write');insert('video',video.dataset.assetVideo)}
    if(slot&&['cover_mobile','cover_social','cover_video'].includes(slot.dataset.assetSlot)){articleForm.elements[slot.dataset.assetSlot].value=slot.dataset.assetSrc;writer?.updateCovers();writer?.showTab('publish');queue();status.hidden=false;status.textContent='رسانه انتخاب شد؛ تنظیمات انتشار را بررسی کن.';articleForm.querySelector('[data-writer-controls]').scrollIntoView({block:'start'})}

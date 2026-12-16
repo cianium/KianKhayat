@@ -18,7 +18,7 @@ test('real routes, static content, navigation and browser history',async({page})
   await ready(page,'/work/');await expect(page.locator('.project-card')).toHaveCount(expectedProjectCount);
   await page.reload();await expect(page.locator('#page-work')).toBeVisible();
   await page.locator('#page-loader').waitFor({state:'detached'});
-  await page.locator('footer a[href="/articles/"]').click();await expect(page.locator('.article-card')).toHaveCount(4);
+  await page.locator('footer a[href="/articles/"]').click();await expect(page.locator('#page-articles h1')).toBeVisible();
   await page.goBack();await expect(page.locator('#page-work')).toBeVisible();
 });
 test('theme persists across reload and switches actual portrait',async({page})=>{
@@ -86,17 +86,12 @@ test('certificate timeline, category search, disabled missing download and modal
   await page.keyboard.press('Shift+Tab');await expect(page.locator('#cert-modal [data-close]').last()).toBeFocused();
   await page.keyboard.press('Tab');await expect(page.locator('#cert-modal .modal-close')).toBeFocused();
 });
-test('reader preserves all article bodies in all languages',async({page})=>{
-  await ready(page,'/articles/');
-  for(const lang of ['en','de','fa']) {
-    await language(page,lang);
-    const cards=page.locator('.article-card');
-    for(let i=0;i<4;i++){
-      const title=await cards.nth(i).locator('.article-title').textContent();
-      await cards.nth(i).locator('[data-article]').click();await expect(page.locator('#article-modal-title')).toHaveText(title!);
-      await expect(page.locator('#article-modal-content p').first()).not.toHaveText('');
-      await page.keyboard.press('Escape');
-    }
+test('journal fallback links to the original article in all languages',async({page})=>{
+  await page.route('https://blog.kiankhayat.me/public/articles.json',route=>route.abort());
+  for(const port of [4322,4323,4324]){
+    await ready(page,'http://127.0.0.1:'+port+'/articles/');
+    await expect(page.locator('.journal-index-title a')).toHaveAttribute('href','https://blog.kiankhayat.me/fa/building-shayran/');
+    await expect(page.locator('[data-archive-section]')).toBeHidden();
   }
 });
 test('EmailJS success, failure, validation and duplicate submit use a mocked API',async({page})=>{
