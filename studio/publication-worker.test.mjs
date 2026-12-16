@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {initPublicationJobs} from './publication-jobs.mjs';
-import {publishNext,recoverNext} from './publication-worker.mjs';
+import {publishNext,recoverNext,rehearseRelease} from './publication-worker.mjs';
 function fixture(t,fail=''){
  const db=new DatabaseSync(':memory:');
  db.exec('PRAGMA foreign_keys=ON; CREATE TABLE portfolio_releases(id INTEGER PRIMARY KEY,digest TEXT NOT NULL)');
@@ -62,4 +62,17 @@ test('worker recovery is only executed after explicit request and remains blocke
  assert.equal((await recoverNext(f.q,adapter)).state,'recovery-required');assert.equal(called,1);
  f.q.requestRecovery(job.id,'owner');
  assert.equal((await recoverNext(f.q,{recoverPrevious:async()=>{}})).reason,'previous-restored');
+});
+
+test('real-snapshot rehearsal stages and verifies all languages but never promotes or claims',async t=>{
+ const f=fixture(t),result=await rehearseRelease(f.adapter,{id:1,digest:'a'.repeat(64)},f.sha);
+ assert.equal(result.commit,f.sha);assert.equal(result.release_id,1);
+ assert.equal(Object.keys(result.targets).length,3);
+ assert(!f.calls.some(c=>c.startsWith('promote:')||c.startsWith('public:')));
+ assert.equal(f.q.get(f.job.id).state,'queued');
+});
+test('failed rehearsal never promotes',async t=>{
+ const f=fixture(t,'verify:de');
+ await assert.rejects(()=>rehearseRelease(f.adapter,{id:1,digest:'a'.repeat(64)},f.sha));
+ assert(!f.calls.some(c=>c.startsWith('promote:')));
 });

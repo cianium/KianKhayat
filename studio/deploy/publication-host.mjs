@@ -1,11 +1,11 @@
 // Trusted host-only adapter. Run under the root-owned operation lock; never from an HTTP route.
 import {execFileSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
-import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,statSync,statfsSync,readdirSync,realpathSync,lstatSync,existsSync} from 'node:fs';
+import {createHash,randomUUID} from 'node:crypto';
+import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,statSync,statfsSync,readdirSync,realpathSync,lstatSync,existsSync,renameSync,unlinkSync} from 'node:fs';
 import {join,resolve,dirname,sep} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {publishNext,recoverNext} from '../publication-worker.mjs';
+import {publishNext,recoverNext,rehearseRelease} from '../publication-worker.mjs';
 
 export const TEAM_ID='team_0pA807CMH18r48XR0rAkpnQf', TEAM_SLUG='cianium693';
 export const TARGETS=Object.freeze({
@@ -14,12 +14,13 @@ export const TARGETS=Object.freeze({
  de:{id:'prj_pvjukCCmqX2EwX9A7pHaGkzZWmqK',name:'kiankhayat-portfolio-de',domains:['de.kiankhayat.me']}
 });
 const BASE='/srv/kian-studio', PRIVATE=BASE+'/private', SOURCE=BASE+'/publisher/source', HOME=BASE+'/publisher/home';
-const CONTAINER='kian-studio-studio-1';
+const CONTAINER='kian-studio-studio-1', PROOF=PRIVATE+'/publisher-rehearsal.json';
 const safeEnv={PATH:'/usr/local/bin:/usr/bin:/bin',HOME,LANG:'C.UTF-8',CI:'true',VERCEL_TELEMETRY_DISABLED:'1'};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const isSha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s);
 const isDeployment=s=>typeof s==='string'&&/^dpl_[A-Za-z0-9]{1,100}$/.test(s);
-function require(ok,msg){if(!ok)throw Error(msg)}
+class SafeWorkerError extends Error{}
+function require(ok,msg){if(!ok)throw new SafeWorkerError(msg)}
 function json(p){return JSON.parse(readFileSync(p,'utf8'))}
 function command(bin,args,{cwd=SOURCE,env=safeEnv,input,timeout=120000,maxBuffer=4*1024*1024}={}){
  // Do not log stdout/stderr from commands that may contain credentials.
@@ -223,7 +224,7 @@ export function createHostAdapter({commit,env=process.env,fetcher=fetch}){
     require(await alias(lang)===row.previous_id,'Recovery alias changed during verification');
    }
   },
-  async preflight(job){
+  async preflight(job,{createWork=true}={}){
    current();resourceCheck();
    require(secret&&Object.values(bypass).every(Boolean)&&/^sha256:[a-f0-9]{64}$/.test(builder||''),'Missing worker credentials or pinned builder image');
    rootControlled(dirname(vercel));rootControlled(realpathSync(vercel));require(/(?:^|\s)69\.2\.0(?:\s|$)/.test(command(vercel,['--version'])),'Unexpected Vercel CLI version');
@@ -243,8 +244,17 @@ export function createHostAdapter({commit,env=process.env,fetcher=fetch}){
     baseline[lang]=await alias(lang);
     const old=await api('/v13/deployments/'+baseline[lang]);assertDeployment(old,target);
    }
-   const root=PRIVATE+'/publisher-jobs';mkdirSync(root,{recursive:true,mode:0o700});rootControlled(root);
-   work=mkdtempSync(join(root,'job-'+job.id+'-'));
+   if(createWork){const root=PRIVATE+'/publisher-jobs';mkdirSync(root,{recursive:true,mode:0o700});rootControlled(root);work=mkdtempSync(join(root,'job-'+job.id+'-'));}
+   return {...baseline};
+  },
+  async checkAccess(){
+   const currentIds=await this.preflight({id:0},{createWork:false});
+   for(const [lang,target] of Object.entries(TARGETS)){
+    const fingerprints=await snapshotPrevious(lang,currentIds[lang]);
+    for(const [path,fingerprint] of Object.entries(fingerprints))await retry(()=>verifyFile(fetcher,'https://'+target.domains[0],path,fingerprint,{'x-vercel-skip-toolbar':'1'}));
+    require(await alias(lang)===currentIds[lang],'Production changed during preflight');
+   }
+   return currentIds;
   },
   async backup(job){
    current();
@@ -322,9 +332,27 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   require(process.env.KIAN_WORKER_LOCKED==='1','Use the reviewed flock service wrapper');
   const commit=readFileSync(PRIVATE+'/installed-sha','utf8').trim();
   require(realpathSync(fileURLToPath(import.meta.url))===join(SOURCE,'studio/deploy/publication-host.mjs'),'Run from trusted installed checkout');
+  const args=process.argv.slice(2);
+  require(args.length===0||(args.length===1&&args[0]==='--check')||(args.length===2&&args[0]==='--rehearse'&&/^[1-9][0-9]{0,11}$/.test(args[1])),'Invalid worker invocation');
   const enabled=docker(['exec',CONTAINER,'node','-e',"process.stdout.write(process.env.STUDIO_PUBLICATION_ENABLED==='1'?'1':'0')"]);
-  if(enabled!=='1')process.exit(0);
+  if(!args.length&&enabled!=='1')process.exit(0);
   const q=queueBridge(),adapter=createHostAdapter({commit});
+  if(args[0]==='--check'){
+   await adapter.checkAccess();console.log('PUBLISHER PREFLIGHT PASSED (read-only)');process.exit(0);
+  }
+  if(args[0]==='--rehearse'){
+   require(enabled!=='1','Disable live publication before rehearsal');
+   require(!q.list().some(j=>!['published','failed','cancelled'].includes(j.state)),'Active publication prevents rehearsal');
+   rootControlled(PRIVATE);
+   if(existsSync(PROOF)){require(lstatSync(PROOF).isFile()&&!lstatSync(PROOF).isSymbolicLink(),'Invalid proof path');unlinkSync(PROOF)}
+   const snapshot=bridge('approvedRelease',{id:Number(args[1])});
+   const proof=await rehearseRelease(adapter,snapshot,commit);
+   const temp=PROOF+'.'+randomUUID();
+   writeFileSync(temp,JSON.stringify(proof,null,2)+'\n',{mode:0o600,flag:'wx'});
+   renameSync(temp,PROOF);
+   console.log('PUBLISHER REHEARSAL PASSED (no promotion)');process.exit(0);
+  }
+  rootControlled(PROOF);require(json(PROOF).commit===commit,'Rehearsal required for installed revision');
   // flock proves no prior host worker is still running. A detached builder can
   // survive a killed client; leave its job untouched until the container exits.
   if(docker(['ps','-q','--filter','label=kian.studio.publication.builder=true']))process.exit(0);
@@ -334,5 +362,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   if(stuck){q.finishRecovery(stuck.id,false);process.exit(0)}
   const job=await recoverNext(q,adapter)||await publishNext(q,adapter,commit);
   if(job)console.log('Publication job '+job.id+': '+job.state+(job.reason?' ('+job.reason+')':''));
- }catch{console.error('Publication worker stopped; inspect durable job status before retrying');process.exitCode=1}
+ }catch(error){console.error(error instanceof SafeWorkerError?'Publication worker: '+error.message:'Publication worker stopped; inspect durable job status before retrying');process.exitCode=1}
 }

@@ -19,6 +19,7 @@ try{
    case 'interrupt': result=q.interrupt(id);break;
    case 'list': result=q.list();break;
    case 'get': result=q.get(id);break;
+   case 'approvedRelease': {const release=store.portfolio.get(id);result=release?{id:release.id,digest:release.digest}:null;break;}
    case 'targets': result=q.targets(id);break;
    case 'advance': result=q.advance(id,token,next);break;
    case 'recordTarget': q.recordTarget(id,token,language,previous,candidate);result=true;break;

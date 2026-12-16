@@ -60,3 +60,17 @@ export async function recoverNext(queue,adapter){
   return queue.finishRecovery(recovery.job.id,true);
  }catch{return queue.finishRecovery(recovery.job.id,false)}
 }
+
+/** Stage a real approved snapshot without making it public or claiming a queue job. */
+export async function rehearseRelease(adapter,snapshot,installedCommit){
+ if(!Number.isSafeInteger(snapshot?.id)||snapshot.id<1||!/^[a-f0-9]{64}$/.test(snapshot.digest)||!/^[a-f0-9]{40}$/.test(installedCommit))throw Error('Invalid rehearsal snapshot');
+ const job={id:0,release_id:snapshot.id,digest:snapshot.digest,commit_sha:installedCommit};
+ await adapter.preflight(job);
+ await adapter.backup(job);
+ const bundle=await adapter.export(job),build=await adapter.build(job,bundle),pkg=await adapter.package(job,build);
+ const targets={};
+ for(const lang of langs)targets[lang]=await adapter.stage(job,pkg,lang);
+ for(const lang of langs)await adapter.verify(job,build,lang,targets[lang]);
+ for(const lang of langs)await adapter.assertBaseline(job,lang,targets[lang]);
+ return {release_id:job.release_id,digest:job.digest,commit:installedCommit,targets,verified_at:new Date().toISOString()};
+}
