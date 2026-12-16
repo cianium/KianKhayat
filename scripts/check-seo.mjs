@@ -44,7 +44,11 @@ for(const [lang,origin] of Object.entries(sites)) {
     const graph=JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
     assert.equal(graph.find(node=>node['@type']==='WebSite').inLanguage,lang);
     const page=graph.find(node=>['WebPage','ContactPage','ProfilePage'].includes(node['@type']));
-    if(path==='/')assert.equal(page.mainEntity['@id'],'https://kiankhayat.me/#person');
+    if(path==='/'){
+      assert.equal(page.mainEntity['@id'],'https://kiankhayat.me/#person');
+      assert.equal(document.querySelector('meta[property="og:image"]').content,origin+'/social/home-v2.png');
+      assert(document.querySelector('meta[property="og:description"]').content.length<120);
+    }
     const image=document.querySelector('meta[property="og:image"]').content;
     assert.match(image,/^https:\/\/(?:[a-z]+\.)?kiankhayat\.me\/social\/[a-z0-9-]+\.png$/);
     assert.equal(document.querySelector('meta[name="twitter:image"]').content,image);
@@ -52,7 +56,8 @@ for(const [lang,origin] of Object.entries(sites)) {
     assert.equal(document.querySelector('meta[property="og:image:height"]').content,'630');
     const asset=new URL(image).pathname.slice(1);
     const info=await sharp(`dist/${lang}/${asset}`).metadata();assert.equal(info.width,1200);assert.equal(info.height,630);assert.equal(info.format,'png');
-    assert(document.querySelector('link[rel="icon"][sizes="96x96"]'));
+    assert(document.querySelector('link[rel="icon"][sizes="96x96"][href="/favicon-96x96.png?v=2"]'));
+    assert(document.querySelector('link[rel="icon"][href="/favicon-site.svg"]'));
     assert(document.querySelector('.nav-logo img[src="/favicon.svg"]'));
     assert.equal(page.url,canonical);assert.equal(page.inLanguage,article?.language||lang);
     if(lang!=='en') {
@@ -88,6 +93,7 @@ for(const [lang,origin] of Object.entries(sites)) {
   const manifest=JSON.parse(read(lang,'site.webmanifest'));assert.equal(manifest.lang,lang);
   assert(manifest.icons.some(i=>i.purpose==='maskable'&&i.sizes==='512x512'));
   for(const [file,size] of [['favicon-48x48.png',48],['favicon-96x96.png',96],['apple-touch-icon.png',180],['icon-192.png',192],['icon-512.png',512],['icon-maskable-512.png',512]]){const info=await sharp(`dist/${lang}/${file}`).metadata();assert.equal(info.width,size,file);assert.equal(info.height,size,file);}
+  const ico=fs.readFileSync(`dist/${lang}/favicon.ico`);assert.equal(ico.readUInt16LE(2),1);assert.equal(ico.readUInt16LE(4),3);for(let i=0;i<3;i++){const p=6+i*16;assert.equal(ico[p],[16,32,48][i]);assert.equal(ico[p+1],ico[p]);const start=ico.readUInt32LE(p+12),size=ico.readUInt32LE(p+8);const info=await sharp(ico.subarray(start,start+size)).metadata();assert.equal(info.width,ico[p]);assert.equal(info.height,ico[p]);}
   const error=parseHTML(read(lang,'404.html')).document;
   assert(error.querySelector('meta[name="robots"]').content.includes('noindex'));
   assert.equal(error.querySelectorAll('link[hreflang],link[rel="canonical"]').length,0);

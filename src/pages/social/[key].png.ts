@@ -12,6 +12,7 @@ const sectionLabels={
 };
 export async function getStaticPaths(){
  const cards:Card[]=socialSections.map(key=>({key,section:sectionLabels[siteLanguage][key],title:'Kian Khayat'}));
+ cards.push({key:'home-v2',section:sectionLabels[siteLanguage].home,title:'Kian Khayat'});
  for(const {data:p} of await getCollection('projects'))cards.push({key:'work-'+p.slug,section:sectionLabels[siteLanguage].work,title:(siteLanguage==='en'?p.title:p.translations[siteLanguage]?.title)||p.title,cover:p.thumbnail});
  // Certificate documents are intentionally not embedded in third-party previews.
  for(const {data:c} of await getCollection('certificates'))cards.push({key:'certificates-'+c.slug,section:sectionLabels[siteLanguage].certificates,title:(siteLanguage==='en'?c.name:c.translations[siteLanguage]?.name)||c.name});

@@ -14,7 +14,68 @@ function lines(value,max){
  if(rows.length>3||rows.slice(0,3).some((s,i)=>s!==clipped[i]))clipped[clipped.length-1]=clipped.at(-1)+'…';
  return clipped;
 }
+// The homepage preview uses the existing dark hero portrait, never a generated likeness.
+const homeCopy={
+  "en": {
+    "title": "Kian Khayat | Software Developer",
+    "description": "Independent software projects, live demos and applied AI solutions.",
+    "name": "Kian Khayat",
+    "role": "Software Developer · Independent Builder",
+    "lines": [
+      "Building independent software products",
+      "and applied AI solutions."
+    ],
+    "nav": "Portfolio · Articles · Projects · Contact"
+  },
+  "de": {
+    "title": "Kian Khayat | Softwareentwickler",
+    "description": "Unabhängige Softwareprojekte, Live-Demos und praxisnahe KI-Lösungen.",
+    "name": "Kian Khayat",
+    "role": "Softwareentwickler · Unabhängiger Entwickler",
+    "lines": [
+      "Unabhängige Softwareprojekte",
+      "und praxisnahe KI-Lösungen."
+    ],
+    "nav": "Portfolio · Artikel · Projekte · Kontakt"
+  },
+  "fa": {
+    "title": "کیان خیاط | توسعه‌دهنده نرم‌افزار",
+    "description": "پروژه‌های مستقل نرم‌افزاری، دموهای زنده و راهکارهای کاربردی هوش مصنوعی.",
+    "name": "کیان خیاط",
+    "role": "توسعه‌دهنده نرم‌افزار · توسعه‌دهنده مستقل",
+    "lines": [
+      "توسعه پروژه‌های مستقل نرم‌افزاری",
+      "و راهکارهای کاربردی هوش مصنوعی."
+    ],
+    "nav": "نمونه‌کارها · مقالات · پروژه‌ها · تماس"
+  }
+};
+async function renderHomeCard(siteOrigin){
+ const hostname=new URL(siteOrigin).hostname,locale=hostname.startsWith('fa.')?'fa':hostname.startsWith('de.')?'de':'en',copy=homeCopy[locale],rtl=locale==='fa';
+ const portraitSize=390, portraitX=755,portraitY=116;
+ const mask=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="390" height="390"><circle cx="195" cy="195" r="195" fill="white"/></svg>');
+ const photo=await sharp(await readFile(resolve('src/assets/originals/123.png'))).rotate().resize(portraitSize,portraitSize,{fit:'cover'}).ensureAlpha().composite([{input:mask,blend:'dest-in'}]).png().toBuffer();
+ const bg=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><defs><linearGradient id="navy"><stop stop-color="#08172c"/><stop offset="1" stop-color="#040a15"/></linearGradient><radialGradient id="glow"><stop stop-color="#184d80" stop-opacity=".48"/><stop offset="1" stop-color="#184d80" stop-opacity="0"/></radialGradient><linearGradient id="gold"><stop stop-color="#f7e7ce"/><stop offset=".55" stop-color="#d4af37"/><stop offset="1" stop-color="#996515"/></linearGradient></defs><rect width="1200" height="630" fill="url(#navy)"/><ellipse cx="70" cy="20" rx="480" ry="260" fill="url(#glow)"/><ellipse cx="1150" cy="600" rx="380" ry="230" fill="url(#glow)"/><circle cx="950" cy="311" r="252" fill="none" stroke="#bca268" stroke-opacity=".22"/><circle cx="950" cy="311" r="218" fill="none" stroke="#bca268" stroke-opacity=".48"/><circle cx="950" cy="311" r="198" fill="none" stroke="url(#gold)" stroke-width="4"/><path d="M78 320h88M78 548H660" stroke="#cda858" stroke-width="3" stroke-linecap="round"/></svg>');
+ const logo=await sharp(await readFile(resolve('public/favicon.svg'))).resize(78,78).png().toBuffer();
+ const layers=[{input:bg,left:0,top:0},{input:photo,left:portraitX,top:portraitY},{input:logo,left:78,top:50}];
+ // Pango shapes Persian text correctly; fit each line without clipping.
+ async function line(value,y,size,color,bold=false,forceLTR=false){
+  const maxWidth=650;
+  let input=await sharp({text:{text:'<span foreground="'+color+'">'+esc(value)+'</span>',font:'DejaVu Sans '+(bold?'Bold ':'')+size,rgba:true,dpi:72}}).png().toBuffer();
+  let meta=await sharp(input).metadata();
+  if(meta.width>maxWidth){input=await sharp(input).resize({width:maxWidth}).png().toBuffer();meta=await sharp(input).metadata()}
+  layers.push({input,left:rtl&&!forceLTR?78+maxWidth-meta.width:78,top:y});
+ }
+ await line(copy.name,150,76,'#f8f4ec',true);
+ await line(copy.role,250,27,'#edc477',true);
+ await line(copy.lines[0],354,31,'#f8f4ec');
+ await line(copy.lines[1],402,31,'#f8f4ec');
+ await line(copy.nav,484,20,'#b9c3d6');
+ await line(hostname,565,24,'#edc477',false,true);
+ return new Uint8Array(await sharp({create:{width:1200,height:630,channels:4,background:'#040a15'}}).composite(layers).flatten({background:'#040a15'}).png({compressionLevel:9}).toBuffer());
+}
 export async function renderSocialCard(card,siteOrigin){
+ if(card.key==='home'||card.key==='home-v2')return renderHomeCard(siteOrigin);
  const root=resolve('public');
  const mark=await sharp(await readFile(resolve(root,'favicon.svg'))).resize(108,108).png().toBuffer();
  let cover;
