@@ -1,5 +1,6 @@
 // Durable release ledger. No network, child processes, credentials or automatic promotion.
 import {createHash,randomBytes} from 'node:crypto';
+import {parsePublicationTime} from './publication-validation.mjs';
 const languages=['en','fa','de'];
 const active=['queued','exporting','building','packaging','staging','verifying','promoting','public-check','recovery-required'];
 const path=['queued','exporting','building','packaging','staging','verifying','promoting','public-check','published'];
@@ -19,6 +20,7 @@ export function initPublicationJobs(db,portfolio){
  claim_hash TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, reason TEXT
  );
  CREATE UNIQUE INDEX IF NOT EXISTS publication_one_active ON publication_jobs((1)) WHERE state IN ('queued','exporting','building','packaging','staging','verifying','promoting','public-check','recovery-required');
+ CREATE TABLE IF NOT EXISTS publication_schedule (job_id INTEGER PRIMARY KEY REFERENCES publication_jobs(id), not_before TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS publication_events (
  id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES publication_jobs(id),
  state TEXT NOT NULL, reason TEXT, created_at TEXT NOT NULL
@@ -34,7 +36,8 @@ export function initPublicationJobs(db,portfolio){
  );
  `);
  const tx=fn=>{db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result}catch(error){db.exec('ROLLBACK');throw error}};
- const get=id=>db.prepare('SELECT id,release_id,digest,commit_sha,actor,state,created_at,updated_at,reason FROM publication_jobs WHERE id=?').get(id);
+ const select='SELECT id,release_id,digest,commit_sha,actor,state,created_at,updated_at,reason,(SELECT not_before FROM publication_schedule WHERE job_id=publication_jobs.id) AS not_before FROM publication_jobs';
+ const get=id=>db.prepare(select+' WHERE id=?').get(id);
  const targets=id=>db.prepare('SELECT language,previous_id,candidate_id,verified,promoted,public_verified FROM publication_targets WHERE job_id=? ORDER BY language').all(id);
  const events=id=>db.prepare('SELECT state,reason,created_at FROM publication_events WHERE job_id=? ORDER BY id').all(id);
  const event=(id,state,reason=null)=>db.prepare('INSERT INTO publication_events(job_id,state,reason,created_at) VALUES(?,?,?,?)').run(id,state,reason,now());
@@ -50,23 +53,24 @@ export function initPublicationJobs(db,portfolio){
  const complete=(id,field)=>{const rows=targets(id);return rows.length===3&&rows.every(r=>r[field]===1)};
  return {
   get,targets,events,
-  list:()=>db.prepare('SELECT id,release_id,digest,commit_sha,actor,state,created_at,updated_at,reason FROM publication_jobs ORDER BY id DESC LIMIT 50').all(),
-  enqueue(releaseId,expected,commit,actor){
+  list:()=>db.prepare(select+' ORDER BY id DESC LIMIT 50').all(),
+  enqueue(releaseId,expected,commit,actor,scheduledAt=null){
+   const notBefore=parsePublicationTime(scheduledAt);
    require(Number.isSafeInteger(releaseId)&&releaseId>0&&validDigest(expected)&&validSha(commit)&&typeof actor==='string'&&actor.length>0&&actor.length<=255,'Invalid publication request');
    return tx(()=>{
     const release=portfolio.get(releaseId);require(release&&release.digest===expected,'Approved release mismatch');
     const running=db.prepare("SELECT id,release_id,digest,commit_sha FROM publication_jobs WHERE state IN ('"+active.join("','")+"')").get();
-    if(running){require(running.release_id===releaseId&&running.digest===expected&&running.commit_sha===commit,'Another publication is active');return get(running.id)}
+    if(running){require(running.release_id===releaseId&&running.digest===expected&&running.commit_sha===commit&&get(running.id).not_before===notBefore,'Another publication is active');return get(running.id)}
     const existing=db.prepare("SELECT id,release_id,digest,commit_sha FROM publication_jobs WHERE state='published' ORDER BY id DESC LIMIT 1").get();
     if(existing&&existing.release_id===releaseId&&existing.digest===expected&&existing.commit_sha===commit)return get(existing.id);
     // Retrying a failed or cancelled job requires an explicit new enqueue by the owner.
     const stamp=now(),result=db.prepare("INSERT INTO publication_jobs(release_id,digest,commit_sha,actor,state,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?)").run(releaseId,expected,commit,actor,stamp,stamp);
-    const id=Number(result.lastInsertRowid);event(id,'queued');return get(id);
+    const id=Number(result.lastInsertRowid);if(notBefore)db.prepare('INSERT INTO publication_schedule VALUES(?,?)').run(id,notBefore);event(id,'queued');return get(id);
    });
   },
   claim(){
    return tx(()=>{
-    const job=db.prepare("SELECT id FROM publication_jobs WHERE state='queued' ORDER BY id LIMIT 1").get();if(!job)return null;
+    const job=db.prepare("SELECT id FROM publication_jobs WHERE state='queued' AND NOT EXISTS(SELECT 1 FROM publication_schedule WHERE job_id=publication_jobs.id AND not_before>?) ORDER BY id LIMIT 1").get(now());if(!job)return null;
     const token=randomBytes(32).toString('hex');
     db.prepare('UPDATE publication_jobs SET claim_hash=? WHERE id=?').run(digest(token),job.id);
     return {job:set(job.id,'exporting'),token};

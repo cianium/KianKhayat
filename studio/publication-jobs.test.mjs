@@ -94,3 +94,13 @@ test('historical release can be enqueued again after a newer publication',t=>{
  q.advance(next.id,claim.token,'promoting');finish(next.id,claim.token);
  const retry=q.enqueue(1,digest,commit,'owner');assert.notEqual(retry.id,c.id);assert.equal(retry.state,'queued');
 });
+
+test('scheduled immutable snapshot is not claimed before UTC time and can be cancelled',t=>{
+ const {q,db,digest,commit}=fixture(t);
+ const scheduled=new Date(Math.ceil((Date.now()+3600000)/60000)*60000).toISOString();
+ const j=q.enqueue(1,digest,commit,'owner',scheduled);
+ assert.equal(j.not_before,scheduled);assert.equal(q.claim(),null);
+ assert.throws(()=>q.enqueue(1,digest,commit,'owner'),/active/);
+ db.prepare('UPDATE publication_schedule SET not_before=? WHERE job_id=?').run('2020-01-01T00:00:00.000Z',j.id);
+ assert.equal(q.claim().job.id,j.id);
+});

@@ -40,7 +40,7 @@ for(const [lang,origin] of Object.entries(sites)) {
     assert.equal(document.querySelector('meta[property="og:title"]').content,document.title);
     assert.equal(document.querySelector('meta[name="twitter:description"]').content,document.querySelector('meta[name="description"]').content);
     assert(!titles.has(document.title));titles.add(document.title);
-    if(lang==='fa'&&!article&&!path.startsWith('/certificates/')||lang==='fa'&&path==='/certificates/')for(const el of document.querySelectorAll('title,meta[name="description"],meta[property="og:title"],meta[property="og:description"],meta[property="og:site_name"],meta[name="twitter:title"],meta[name="twitter:description"]'))assert(!/[a-z]/i.test(el.content||el.textContent),'Persian metadata contains Latin text');
+    if(lang==='fa'&&!article&&!path.startsWith('/certificates/')||lang==='fa'&&path==='/certificates/')for(const el of document.querySelectorAll('title,meta[name="description"],meta[property="og:title"],meta[property="og:description"],meta[property="og:site_name"],meta[name="twitter:title"],meta[name="twitter:description"]'))assert(!/[a-z]/i.test(el.content||el.textContent),'Persian metadata contains Latin text: '+lang+path+' '+(el.getAttribute('name')||el.getAttribute('property')||el.tagName));
     const graph=JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
     assert.equal(graph.find(node=>node['@type']==='WebSite').inLanguage,lang);
     const page=graph.find(node=>['WebPage','ContactPage','ProfilePage'].includes(node['@type']));

@@ -14,6 +14,7 @@ import {assetPattern,articleHTML} from './article-format.mjs';
 import {projectInput,orderedProjects,prepareCover} from './projects.mjs';
 import {certificateInput,orderedCertificates,prepareCertificateImage} from './certificates.mjs';
 import {profileInput,revision,preparePortrait,prepareResume,readUpload} from './profile.mjs';
+import {publicationIssues,parsePublicationTime} from './publication-validation.mjs';
 
 const SESSION='__Host-studio-session', OAUTH='__Host-studio-oauth';
 const callback=MANAGE+'/auth/callback';
@@ -166,7 +167,7 @@ export function createStudio(config,store){
     }catch(error){return plain(res,error.message==='Revision conflict'?409:400,'Upload rejected')}finally{uploadBusy=false}
    }
    if(get&&path==='/')return send(res,200,view.dashboard(store.list(),session,store.catalog.list(),store.catalog.mediaList()));
-   if(get&&path==='/portfolio'){let current;try{current=store.portfolio.current()}catch{}return send(res,200,view.portfolioPage(current,store.portfolio.list(),session,url.searchParams.get('approved'),{enabled:config.publicationEnabled===true,jobs:store.publication.list().map(job=>({...job,targets:store.publication.targets(job.id)})),queued:url.searchParams.get('queued'),problem:url.searchParams.get('problem')}))}
+   if(get&&path==='/portfolio'){let current;try{current=store.portfolio.current()}catch{}return send(res,200,view.portfolioPage(current,store.portfolio.list(),session,url.searchParams.get('approved'),{enabled:config.publicationEnabled===true,issues:current?publicationIssues(current.payload):[],jobs:store.publication.list().map(job=>({...job,targets:store.publication.targets(job.id),events:store.publication.events(job.id)})),queued:url.searchParams.get('queued'),problem:url.searchParams.get('problem')}))}
    if(get&&path==='/inventory')return send(res,200,view.inventory(store.catalog.list(),store.catalog.mediaList(),session));
    if(get&&path==='/media')return send(res,200,view.mediaPage(store.catalog.mediaList(),session));
    if(get&&path==='/profile')return send(res,200,view.profilePage(store.catalog.get('profile','owner'),session,{saved:url.searchParams.get('saved')==='1'}));
@@ -359,14 +360,36 @@ export function createStudio(config,store){
     if(path==='/portfolio'){
      if(form.get('confirm')!=='1')return plain(res,400,'Explicit approval required');
      const action=form.get('action')||'approve';
-     if(!['approve','publish'].includes(action))return plain(res,400,'Invalid publication action');
-     if(action==='publish'&&config.publicationEnabled!==true)return plain(res,503,'Publication worker is not enabled');
+     if(!['approve','publish','schedule'].includes(action))return plain(res,400,'Invalid publication action');
+     if(action!=='approve'&&config.publicationEnabled!==true)return plain(res,503,'Publication worker is not enabled');
+     let scheduledAt=null;
+     if(action!=='approve'){
+      let current;try{current=store.portfolio.current()}catch{return plain(res,409,'Content unavailable')}
+      if(current.digest!==form.get('digest'))return plain(res,409,'Content changed; review again');
+      if(publicationIssues(current.payload).length)return redirect(res,'/portfolio?problem=validation');
+      if(action==='schedule'){
+       try{scheduledAt=parsePublicationTime(form.get('scheduled_utc')||'');if(!scheduledAt)throw Error('Missing schedule')}
+       catch{return redirect(res,'/portfolio?problem=schedule')}
+      }
+     }
      let id;
      try{id=store.portfolio.approve(form.get('digest'),session.subject)}
      catch{return plain(res,409,'Content changed or import incomplete; review again')}
      if(action==='approve')return redirect(res,'/portfolio?approved='+id);
-     try{const job=store.publication.enqueue(id,form.get('digest'),config.publicationCommit,session.subject);return redirect(res,'/portfolio?queued='+job.id)}
+     try{const job=store.publication.enqueue(id,form.get('digest'),config.publicationCommit,session.subject,scheduledAt);return redirect(res,'/portfolio?queued='+job.id)}
      catch{return redirect(res,'/portfolio?approved='+id+'&problem=queue')}
+    }
+    if(path==='/portfolio/restore'){
+     if(config.publicationEnabled!==true)return plain(res,503,'Publication worker is not enabled');
+     const raw=form.get('release');
+     if(form.get('confirm')!=='1'||!/^[1-9][0-9]{0,11}$/.test(raw||''))return plain(res,400,'Explicit restore approval required');
+     try{
+      const release=store.portfolio.get(Number(raw));
+      if(!release||release.digest!==form.get('digest'))return plain(res,409,'Approved release mismatch');
+      if(publicationIssues(release.payload).length)return redirect(res,'/portfolio?problem=restore-validation');
+      const job=store.publication.enqueue(release.id,release.digest,config.publicationCommit,session.subject);
+      return redirect(res,'/portfolio?queued='+job.id);
+     }catch{return redirect(res,'/portfolio?problem=queue')}
     }
     if(path==='/portfolio/cancel'){
      const id=form.get('job');
