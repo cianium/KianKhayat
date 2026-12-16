@@ -71,3 +71,26 @@ test('restart leaves claimed jobs blocked until trusted operator interruption',t
  assert.equal(restarted.interrupt(c.id).state,'failed');
  assert.throws(()=>q.advance(c.id,c.token,'building'),/claim/);
 });
+
+test('an unexpected production baseline change blocks new jobs even during staging',t=>{
+ const {q,stage}=fixture(t),c=stage();
+ assert.equal(q.fail(c.id,c.token,'baseline-changed').state,'recovery-required');
+ assert.equal(q.claim(),null);
+});
+test('historical release can be enqueued again after a newer publication',t=>{
+ const {q,promote,digest,commit}=fixture(t),c=promote();
+ function finish(id,token){
+  for(const l of ['en','fa','de'])q.attest(id,token,l,'dpl_new'+l,'promoting');
+  q.advance(id,token,'public-check');
+  for(const l of ['en','fa','de'])q.attest(id,token,l,'dpl_new'+l,'public-check');
+  return q.advance(id,token,'published');
+ }
+ finish(c.id,c.token);
+ const next=q.enqueue(2,'c'.repeat(64),commit,'owner'),claim=q.claim();assert.equal(next.id,claim.job.id);
+ for(const state of ['building','packaging','staging'])q.advance(next.id,claim.token,state);
+ for(const l of ['en','fa','de'])q.recordTarget(next.id,claim.token,l,'dpl_old'+l,'dpl_new'+l);
+ q.advance(next.id,claim.token,'verifying');
+ for(const l of ['en','fa','de'])q.attest(next.id,claim.token,l,'dpl_new'+l,'verifying');
+ q.advance(next.id,claim.token,'promoting');finish(next.id,claim.token);
+ const retry=q.enqueue(1,digest,commit,'owner');assert.notEqual(retry.id,c.id);assert.equal(retry.state,'queued');
+});

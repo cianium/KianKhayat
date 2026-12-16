@@ -201,14 +201,15 @@ export function createHostAdapter({commit,env=process.env,fetcher=fetch}){
    return bundle;
   },
   async build(job,bundle){
-   current();resourceCheck();const build=join(work,'build');
+   current();resourceCheck();const output=join(work,'build-output');mkdirSync(output,{mode:0o700});const build=join(output,'build');
    const name='kian-publication-build-'+job.id;
    const args=['run','--rm','--init','--pull','never','--name',name,'--label','kian.studio.publication.builder=true','--memory=1400m','--memory-swap=1800m','--cpus=1','--pids-limit=256','--cap-drop=ALL','--security-opt=no-new-privileges',
     '--mount','type=bind,src='+SOURCE+',dst=/source,readonly','--mount','type=bind,src='+bundle+',dst=/bundle,readonly',
-    '--mount','type=bind,src='+work+',dst=/output','--mount','type=bind,src='+BASE+'/publisher/clamav,dst=/var/lib/clamav,readonly',
+    '--mount','type=bind,src='+output+',dst=/output','--mount','type=bind,src='+BASE+'/publisher/clamav,dst=/var/lib/clamav,readonly',
     '--workdir','/source',builder,'bash','-euo','pipefail','-c',
     'git config --global --add safe.directory /source; mkdir -p /tmp/bootstrap; git archive HEAD | tar -x -C /tmp/bootstrap; npm ci --prefix /tmp/bootstrap --omit=dev --no-audit --no-fund; node /tmp/bootstrap/studio/portfolio-build.mjs /bundle /output/build'];
-   // No Vercel or OAuth secrets in the build environment. The private input is read-only.
+   // Only the approved bundle and trusted source are readable in the container;
+   // the output mount excludes the private backup and other job metadata.
    docker(args,{timeout:45*60*1000,maxBuffer:16*1024*1024});
    const m=json(join(build,'release.json'));require(m.id===job.release_id&&m.digest===job.digest&&m.commit===commit,'Build identity mismatch');
    return build;
@@ -258,6 +259,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   require(process.env.KIAN_WORKER_LOCKED==='1','Use the reviewed flock service wrapper');
   const commit=readFileSync(PRIVATE+'/installed-sha','utf8').trim();
   require(realpathSync(fileURLToPath(import.meta.url))===join(SOURCE,'studio/deploy/publication-host.mjs'),'Run from trusted installed checkout');
+  const enabled=docker(['exec',CONTAINER,'node','-e',"process.stdout.write(process.env.STUDIO_PUBLICATION_ENABLED==='1'?'1':'0')"]);
+  if(enabled!=='1')process.exit(0);
   const q=queueBridge(),job=await publishNext(q,createHostAdapter({commit}),commit);
   if(job)console.log('Publication job '+job.id+': '+job.state+(job.reason?' ('+job.reason+')':''));
  }catch{console.error('Publication worker stopped; inspect durable job status before retrying');process.exitCode=1}

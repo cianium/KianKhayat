@@ -44,3 +44,11 @@ test('stale code revision fails before backup or external actions',async t=>{
  const f=fixture(t),r=await publishNext(f.q,f.adapter,'c'.repeat(40));
  assert.equal(r.state,'failed');assert.deepEqual(f.calls,[]);
 });
+
+test('unexpected external alias change before promotion is not treated as an ordinary retry',async t=>{
+ const f=fixture(t);
+ f.adapter.assertBaseline=async()=>{throw Object.assign(Error('External deployment changed'),{code:'PUBLICATION_BASELINE_CHANGED'})};
+ const result=await publishNext(f.q,f.adapter,f.sha);
+ assert.equal(result.state,'recovery-required');assert.equal(result.reason,'baseline-changed');
+ assert(!f.calls.some(c=>c.startsWith('promote:')));
+});
