@@ -1,9 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {readFileSync} from 'node:fs';
-
-const script=readFileSync('public/ga4-public.js','utf8');
-const css=readFileSync('src/styles/privacy-footer.css','utf8');
-const base=readFileSync('src/styles/base.css','utf8');
+import {script,css,base} from './fixtures/ga4-assets.mjs';
 
 test('first visit cookie choices, withdrawal and clean page views on all four public origins',async({page})=>{
  let google=0;
@@ -33,8 +29,9 @@ test('first visit cookie choices, withdrawal and clean page views on all four pu
   expect(await page.evaluate(()=>((window as any).dataLayer||[]).filter((x:any)=>x[0]==='event'&&x[1]==='page_view').length)).toBe(1);
   await page.reload();await expect(panel).toBeHidden();
   await expect.poll(()=>google).toBe(before+2);
-  await settings.click();await reject.click();await expect(panel).toBeHidden();
-  await page.waitForLoadState('load');expect(google).toBe(before+2);
+  await settings.click();
+  await Promise.all([page.waitForEvent('framenavigated',frame=>frame===page.mainFrame()),reject.click()]);
+  await page.waitForLoadState('load');await expect(panel).toBeHidden();expect(google).toBe(before+2);
   await page.goto(url+'/?secret=example');await expect(panel).toBeHidden();
   await settings.click();await accept.click();await expect(panel).toBeHidden();expect(google).toBe(before+2);
   await page.goto(url+'/');await expect.poll(()=>google).toBe(before+3);
