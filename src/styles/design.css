@@ -329,3 +329,10 @@ html[dir="rtl"] .avatar-status { transform: rotate(3deg); }
 .loader { --loader-bg: var(--bg); --loader-line: var(--text); }
 [data-theme="dark"] .loader { --loader-bg: var(--bg); --loader-line: var(--text); }
 #heatmap-fallback a { color: var(--accent-ink) !important; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Center only the social icon group; preserve existing hero and résumé layout. */
+.hero .hero-socials{width:100%;min-width:0;justify-content:center;flex-wrap:wrap;gap:12px}
+.hero .hero-socials .social-btn{flex:0 0 46px;color:#fff;background:var(--social-brand);border-color:rgb(255 255 255 / .2)}
+.hero .hero-socials .social-btn:hover{color:#fff;background:var(--social-brand);border-color:var(--border-strong)}
+.hero .hero-socials .social-btn:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
+@media(max-width:420px){.hero .hero-socials{gap:8px}}
