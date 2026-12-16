@@ -65,3 +65,16 @@ html[dir=rtl] .privacy-hero h1{line-height:1.35}
 .ga4-controls :focus-visible,.site-footer .ga4-settings:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
 @media(min-width:700px){.ga4-controls{inset-inline-start:auto;inset-inline-end:24px;margin:0}}
 @media(max-width:480px){.ga4-controls{inset-inline:12px;width:calc(100% - 24px);inset-block-end:calc(12px + env(safe-area-inset-bottom,0px));padding:16px;gap:10px}}
+
+/* Social brand colors for the shared footer and hero; no size changes. */
+.hero-socials .brand-github,.footer-socials .brand-github{--social-brand:#24292f}
+.hero-socials .brand-instagram,.footer-socials .brand-instagram{--social-brand:radial-gradient(circle at 20% 105%,#f9ce34 0%,#ee2a7b 48%,#6228d7 88%)}
+.hero-socials .brand-whatsapp,.footer-socials .brand-whatsapp{--social-brand:#087f4a}
+.hero-socials .brand-linkedin,.footer-socials .brand-linkedin{--social-brand:#0a66c2}
+.hero-socials .brand-x,.footer-socials .brand-x{--social-brand:#111}
+.hero-socials .brand-telegram,.footer-socials .brand-telegram{--social-brand:#007bb5}
+[data-theme=dark] .hero-socials .brand-github,[data-theme=dark] .footer-socials .brand-github{--social-brand:#30363d;border-color:#69727f}
+[data-theme=dark] .hero-socials .brand-x,[data-theme=dark] .footer-socials .brand-x{border-color:#747474}
+.footer-socials .footer-social-icon{color:#fff;background:var(--social-brand);border-color:rgb(255 255 255 / .2)}
+.footer-socials .footer-social-icon:hover{color:#fff;background:var(--social-brand);border-color:var(--border-strong)}
+.footer-socials .footer-social-icon:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}

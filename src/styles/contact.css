@@ -11,7 +11,7 @@ html[dir=rtl] #page-contact .contact-heading .section-title{letter-spacing:0;lin
 .contact-social-icon svg{display:block;width:52%;height:52%;flex:none;pointer-events:none}
 .contact-social-icon:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
 .contact-social-icon:active{transform:scale(.94)}
-.contact-social-icon.brand-email{--brand-bg:#ad3028}
+.contact-social-icon.brand-telegram{--brand-bg:#007bb5}
 .contact-social-icon.brand-github{--brand-bg:#24292f}
 .contact-social-icon.brand-instagram{--brand-bg:radial-gradient(circle at 20% 105%,#f9ce34 0%,#ee2a7b 48%,#6228d7 88%)}
 .contact-social-icon.brand-whatsapp{--brand-bg:#087f4a}

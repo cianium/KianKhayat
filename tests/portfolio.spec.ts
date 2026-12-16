@@ -48,6 +48,11 @@ test('mobile hero keeps the portrait opposite the name and the scroll cue inside
     await ready(page,`http://127.0.0.1:${port}/`);
     const title=page.locator('.hero-name'),portrait=page.locator('.hero-avatar'),hero=page.locator('.hero'),socials=page.locator('.hero-socials'),scroll=page.locator('.scroll-hint');
     await expect(title).toHaveText(name);
+    await expect(socials.locator('a')).toHaveCount(6);
+    await expect(socials.locator('a[href="https://t.me/shayranir"]')).toHaveCount(1);
+    expect(await socials.evaluate(el=>getComputedStyle(el).justifyContent)).toBe('center');
+    const iconSizes=await socials.locator('a').evaluateAll(els=>els.map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,color:getComputedStyle(el).color,brand:getComputedStyle(el).getPropertyValue('--social-brand').trim()})));
+    expect(iconSizes.every(s=>s.width===46&&s.height===46&&s.color==='rgb(255, 255, 255)'&&s.brand)).toBe(true);
     const [titleBox,portraitBox,heroBox,socialsBox,scrollBox]=await Promise.all([title.boundingBox(),portrait.boundingBox(),hero.boundingBox(),socials.boundingBox(),scroll.boundingBox()]);
     expect(titleBox&&portraitBox&&heroBox&&socialsBox&&scrollBox).toBeTruthy();
     expect(portraitBox!.width).toBeLessThanOrEqual(180);
@@ -105,7 +110,7 @@ test('EmailJS success, failure, validation and duplicate submit use a mocked API
   status=200;await page.locator('#submit-btn').click();await expect(page.locator('#form-success')).toBeVisible();
   expect(calls).toBe(2);expect(payload.service_id).toBe('service_xhm7ixn');expect(payload.template_id).toBe('template_n7azau7');
   expect(Object.keys(payload.template_params)).toEqual(['name','email','subject','message']);
-  await expect(page.locator('a[href="mailto:cian@kiankhayat.me"]').first()).toBeVisible();
+  await expect(page.locator('.contact-social-row a[href="https://t.me/shayranir"]')).toBeVisible();
   expect(await page.locator('body').innerText()).not.toContain('empersian693@gmail.com');
 });
 test('heatmap success and honest offline fallback',async({page})=>{
@@ -147,12 +152,19 @@ test('mobile menu dismisses outside, on scroll, Escape and navigation in all loc
 
 test('contact has one horizontal icon-only row, original destinations and working form layout in three languages',async({page})=>{
  test.setTimeout(90000);
- const labels=['Email Kian','GitHub profile','Instagram profile','WhatsApp contact','LinkedIn profile','X profile'];
- for(const port of [4322,4323,4324]){
+ const labelsByLanguage={
+  en:['Telegram','GitHub profile','Instagram profile','WhatsApp contact','LinkedIn profile','X profile'],
+  de:['Telegram','GitHub-Profil','Instagram-Profil','WhatsApp-Kontakt','LinkedIn-Profil','X-Profil'],
+  fa:['Telegram','پروفایل گیت‌هاب','پروفایل اینستاگرام','تماس در واتساپ','پروفایل لینکدین','پروفایل X'],
+ };
+ for(const [lang,port] of [['en',4322],['de',4323],['fa',4324]] as const){
   await ready(page,'http://127.0.0.1:'+port+'/contact/');
+  await expect(page.locator('html')).toHaveAttribute('lang',lang);
   const row=page.locator('.contact-social-row'),icons=row.locator('a');
   await expect(row).toHaveCount(1);await expect(icons).toHaveCount(6);
-  await expect(row.locator('a[href^="mailto:"]')).toHaveCount(1);
+  await expect(row.locator('a[href^="mailto:"]')).toHaveCount(0);
+  await expect(row.locator('a[href="https://t.me/shayranir"]')).toHaveCount(1);
+  expect(await icons.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')))).toEqual(labelsByLanguage[lang]);
   await expect(row.locator('a[href^="https://wa.me/"]')).toHaveCount(1);
   for(const width of [320,360,390,1280]){
    await page.setViewportSize({width,height:844});
@@ -166,7 +178,7 @@ test('contact has one horizontal icon-only row, original destinations and workin
     await expect(page.locator('#contact-form-wrap')).toBeVisible();
    }
   }
-  await expect(icons.first()).toHaveAttribute('href','mailto:cian@kiankhayat.me');
+  await expect(icons.first()).toHaveAttribute('href','https://t.me/shayranir');
  }
 });
 
@@ -182,6 +194,8 @@ test('privacy policy and shared footer support all locales, themes and mobile wi
   const footer=page.locator('footer.site-footer');
   await expect(footer.locator('.footer-links a')).toHaveCount(6);
   await expect(footer.locator('.footer-socials a')).toHaveCount(6);
+   await expect(footer.locator('.footer-socials a[href="https://t.me/shayranir"]')).toHaveCount(1);
+   await expect(footer.locator('.footer-socials a[href^="mailto:"]')).toHaveCount(0);
   await expect(footer.locator('.footer-languages a[aria-current=true]')).toHaveAttribute('lang',lang);
   for(const width of [320,390,1280]){
    await page.setViewportSize({width,height:844});
