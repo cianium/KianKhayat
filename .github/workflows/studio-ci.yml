@@ -34,6 +34,7 @@ jobs:
         run: |
           bash -n studio/deploy/vps.sh
           bash -n studio/deploy/portfolio-switch.sh
+          bash -n studio/deploy/publication-setup.sh
           node --test studio/deploy/*.test.mjs
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=moderate
