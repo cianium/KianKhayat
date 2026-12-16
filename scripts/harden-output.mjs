@@ -16,9 +16,9 @@ for(const locale of locales) {
       hashes.add(`'sha256-${createHash('sha256').update(script.textContent).digest('base64')}'`);
     }
   }
-  const policy=["default-src 'none'","base-uri 'none'",`script-src 'self' ${[...hashes].join(' ')}`,"script-src-attr 'none'",
+  const policy=["default-src 'none'","base-uri 'none'",`script-src 'self' https://www.googletagmanager.com ${[...hashes].join(' ')}`,"script-src-attr 'none'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com","font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' https: data:","connect-src 'self' https://api.emailjs.com https://github-contributions-api.jogruber.de https://blog.kiankhayat.me",
+    "img-src 'self' https: data:","connect-src 'self' https://api.emailjs.com https://github-contributions-api.jogruber.de https://blog.kiankhayat.me https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
     "object-src 'self'","frame-src 'self'","manifest-src 'self'","form-action 'none'"].join('; ');
   for(const file of pages) {
     const {document}=parseHTML(fs.readFileSync(file,'utf8'));

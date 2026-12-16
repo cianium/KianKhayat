@@ -15,6 +15,7 @@ studio/*
 # Include only the public brand assets required by Studio; all other portfolio files remain excluded.
 !public/
 public/*
+!public/ga4-public.js
 !public/favicon.svg
 !public/favicon-96x96.png
 !public/favicon.ico

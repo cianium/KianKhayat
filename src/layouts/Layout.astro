@@ -31,12 +31,13 @@ const {page,title,description,image,article} = Astro.props;
       } catch { document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
     </script>
   </head>
-  <body id="site-top" data-page={page}>
+  <body id="site-top" data-page={page} data-ga4-public={page !== "404" && page !== "admin" ? "" : undefined}>
     <Loader />
     <Header page={page}/>
     <slot />
     <Footer />
     <Modals />
+    {page !== "404" && page !== "admin" && <script is:inline src="/ga4-public.js" defer></script>}
     <script>
       import '../scripts/loader.js';
       import '../scripts/app.ts';

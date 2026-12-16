@@ -29,6 +29,7 @@ const portfolioChromeCSS=Buffer.concat(['base.css','foundation.css','design.css'
  let bytes;try{bytes=readFileSync(new URL('./portfolio-css/'+file,import.meta.url))}catch{bytes=readFileSync(new URL('../src/styles/'+file,import.meta.url))}
  return [bytes,Buffer.from('\n')];
 }));
+let ga4Script;try{ga4Script=readFileSync(new URL('./ga4-public.js',import.meta.url))}catch{ga4Script=readFileSync(new URL('../public/ga4-public.js',import.meta.url))}
 const blogScript=readFileSync(new URL('./blog-ui.js',import.meta.url));
 const writerScript=readFileSync(new URL('./writer-ui.js',import.meta.url));
 const uiScript=readFileSync(new URL('./studio-ui.js',import.meta.url));
@@ -38,7 +39,7 @@ const headers=(res,admin)=>{
  res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
- res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'self'"+(admin?'':' https://fonts.googleapis.com')+"; font-src 'self'"+(admin?'':' https://fonts.gstatic.com')+"; script-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+ res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'self'"+(admin?'':' https://fonts.googleapis.com')+"; font-src 'self'"+(admin?'':' https://fonts.gstatic.com')+"; script-src 'self'"+(admin?'':' https://www.googletagmanager.com')+"; connect-src 'self'"+(admin?'':' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com')+"; img-src 'self'"+(admin?'':' https://*.google-analytics.com https://www.googletagmanager.com')+"; media-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
  res.setHeader('Cache-Control',admin?'private, no-store':'no-cache');
  if(admin)res.setHeader('X-Robots-Tag','noindex, nofollow');
 };
@@ -75,7 +76,8 @@ export function createStudio(config,store){
    if(!admin&&get&&path==='/blog.css')return send(res,200,blogCSS,'text/css; charset=utf-8');
    if(!admin&&get&&path==='/portfolio-chrome.css')return send(res,200,portfolioChromeCSS,'text/css; charset=utf-8');
    if(!admin&&get&&path==='/blog-chrome.css')return send(res,200,blogChromeCSS,'text/css; charset=utf-8');
-   if(!admin&&get&&path==='/blog-ui.js')return send(res,200,blogScript,'text/javascript; charset=utf-8');
+   if(!admin&&get&&path==='/ga4-public.js')return send(res,200,ga4Script,'text/javascript; charset=utf-8');
+    if(!admin&&get&&path==='/blog-ui.js')return send(res,200,blogScript,'text/javascript; charset=utf-8');
    if(admin&&get&&path==='/studio.css')return send(res,200,css,'text/css; charset=utf-8');
    if(admin&&get&&path==='/writer-ui.js')return send(res,200,writerScript,'text/javascript; charset=utf-8');
    if(admin&&get&&path==='/studio-ui.js')return send(res,200,uiScript,'text/javascript; charset=utf-8');
