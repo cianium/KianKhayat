@@ -124,7 +124,7 @@ export function initPublicationJobs(db,portfolio){
    // and proving no prior worker can still act. Never expose as an HTTP action.
    return tx(()=>{
     const job=get(id);require(job&&active.includes(job.state)&&!['queued','recovery-required'].includes(job.state),'No interrupted worker to reconcile');
-    return set(id,['promoting','public-check'].includes(job.state)?'recovery-required':'failed','worker-interrupted',true);
+    return set(id,['staging','promoting','public-check'].includes(job.state)?'recovery-required':'failed','worker-interrupted',true);
    });
   },
   requestRecovery(id,actor){

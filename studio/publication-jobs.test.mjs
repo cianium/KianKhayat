@@ -123,3 +123,8 @@ test('recovery cannot be requested when prior deployment IDs are missing',t=>{
  q.fail(c.id,c.token,'baseline-changed');
  assert.throws(()=>q.requestRecovery(c.id,'owner'),/baselines/);
 });
+
+test('interruption while staging is held for reconciliation instead of blindly retrying',t=>{
+ const {q,stage}=fixture(t),c=stage();
+ assert.equal(q.interrupt(c.id).state,'recovery-required');assert.equal(q.claim(),null);
+});

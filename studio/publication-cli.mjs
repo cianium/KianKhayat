@@ -17,6 +17,7 @@ try{
    case 'recovery': result=q.recovery(id);break;
    case 'finishRecovery': result=q.finishRecovery(id,input.verified);break;
    case 'interrupt': result=q.interrupt(id);break;
+   case 'operatorReconcile': if(input.confirm!=='VERIFIED_ALL_PRODUCTION_DOMAINS')throw Error('Explicit operator verification required');result=q.reconcile(id);break;
    case 'list': result=q.list();break;
    case 'get': result=q.get(id);break;
    case 'approvedRelease': {const release=store.portfolio.get(id);result=release?{id:release.id,digest:release.digest}:null;break;}

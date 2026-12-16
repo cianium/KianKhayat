@@ -52,7 +52,7 @@ def redirects(release):
         require(match and dest and match[1] == dest[2] and old not in seen,
                 "Invalid or duplicate legacy redirect")
         seen.add(old)
-        for source in (old, old[:-1]):
+        for source in (old, old[:-1], old + 'index.html'):
             result.append({"src": route(source), "status": 301, "headers": {"Location": target}})
     return result
 
@@ -89,9 +89,12 @@ def package(release_arg, output_arg):
                 {"src": "/admin(?:/.*)?", "headers": {"X-Robots-Tag": "noindex, follow"}, "continue": True},
                 {"src": "/media(?:/.*)?", "headers": {"X-Robots-Tag": "noindex"}, "continue": True},
             ] + legacy
+            redirected = {r['src'] for r in legacy}
             for index in sorted(static.rglob("index.html")):
                 rel = index.relative_to(static).as_posix()
                 canonical = "/" + rel[:-len("index.html")]
+                if route(canonical) in redirected:
+                    continue  # the approved permanent redirect supersedes this preserved file
                 if canonical != "/":
                     routes.append({"src": route(canonical[:-1]), "status": 308, "headers": {"Location": canonical}})
                 routes.append({"src": route(canonical), "dest": "/" + rel})

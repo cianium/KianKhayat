@@ -91,6 +91,7 @@ async function verifyRedirect(fetcher,origin,path,status,destination,headers){
 export async function verifySite({fetcher=fetch,build,lang,origin,headers={},publicMode=false}){
  const release=json(join(build,'release.json')),manifest=json(join(build,'checksums.json'));
  const prefix='sites/'+lang+'/',root=join(build,'sites',lang);
+ const legacy=json(join(build,'legacy-redirects.json')),redirected=new Set(legacy.map(r=>r.old));
  const csp=expectedCsp(root),marker=release.id+'-'+release.digest.slice(0,12)+'-'+release.commit.slice(0,12)+'\n';
  const check=(path,expected,status=200,policy)=>retry(()=>verifyFile(fetcher,origin,path,expected,headers,status,policy));
  await check('/__kian_release.txt',{bytes:Buffer.byteLength(marker),sha256:hash(marker)});
@@ -101,11 +102,14 @@ export async function verifySite({fetcher=fetch,build,lang,origin,headers={},pub
   if(relative==='_headers')continue;
   if(relative==='404.html'){await check('/__kian_nonexistent_'+release.digest.slice(0,20),expected,404,csp);continue}
   const path=pagePath(relative);
+  // The legacy article remains in the verified build, but its intentional
+  // permanent redirect is tested below instead of expecting its old HTML.
+  if(redirected.has(path))continue;
   await check(path,expected,200,relative.endsWith('.html')?csp:undefined);
   if(relative.endsWith('/index.html'))await retry(()=>verifyRedirect(fetcher,origin,path.slice(0,-1),308,path,headers));
  }
- for(const r of json(join(build,'legacy-redirects.json'))){
-  for(const path of [r.old,r.old.slice(0,-1)])await retry(()=>verifyRedirect(fetcher,origin,path,301,r.target,headers));
+ for(const r of legacy){
+  for(const path of [r.old,r.old.slice(0,-1),r.old+'index.html'])await retry(()=>verifyRedirect(fetcher,origin,path,301,r.target,headers));
   if(!publicMode){
    const u=new URL(r.target);require(u.origin==='https://blog.kiankhayat.me','Unexpected legacy destination');
    await retry(async()=>{const response=await fetcher(u.href,{redirect:'manual',signal:AbortSignal.timeout(20000)});await response.body?.cancel();require(response.status===200,'Legacy target unavailable')});
