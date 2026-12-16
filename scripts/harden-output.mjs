@@ -3,11 +3,13 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {parseHTML} from 'linkedom';
 import assert from 'node:assert/strict';
+import {generateSiteIcons} from './generate-site-icons.mjs';
 const locales=process.argv.slice(2);
 if(!locales.length||locales.some(l=>!['en','de','fa'].includes(l)))throw new Error('Specify en, de or fa.');
 function files(dir) {return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):[path.join(dir,e.name)])}
 for(const locale of locales) {
   const root=path.resolve('dist',locale), pages=files(root).filter(f=>f.endsWith('.html'));
+  await generateSiteIcons(root);
   const hashes=new Set();
   for(const file of pages) {
     const {document}=parseHTML(fs.readFileSync(file,'utf8'));
