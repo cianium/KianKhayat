@@ -98,3 +98,19 @@ test('journal uses the shared portfolio chrome, original article routes and loca
   assert.doesNotMatch(html,/<a[^>]*hreflang=/);
  }
 });
+
+
+test('reference reading UI retains accessible journal routes, category controls and bookmarks',()=>{
+ const a={id:1,language:'en',slug:'reading-ui',title:'Reading UI',summary:'Summary',body:'Body',format:'markdown',category:'Design',tags:'UI',published_at:'2026-01-01'};
+ const home=blogHome([a]);
+ assert.match(home,/reader-bottom-nav/);
+ assert.match(home,/data-continue-reading hidden/);
+ assert.match(home,/journal-category-tabs/);
+ assert.match(home,/data-card-bookmark/);
+ assert.match(home,/id="journal-search"/);
+ assert.match(home,/id="journal-preferences"/);
+ const detail=blogDetail(a,[a]);
+ assert.match(detail,/<header class="detail-title"><div class="journal-cover/);
+ assert.match(detail,/data-reader-bookmark/);
+ assert.match(detail,/data-copy-link/);
+});
