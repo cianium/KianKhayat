@@ -72,6 +72,19 @@ test('public SEO HTTP surfaces exclude drafts and management data',async()=>{
    const response=await get(path);assert.equal(response.status,200,path);
    assert.doesNotMatch(response.body,/PRIVATE SEO|private-seo-draft/);
   }
+  // SEO noindex is independent of analytics eligibility. No saved or error page is tracked.
+  const journal=await get('/journal/');assert.equal(journal.status,200);
+  assert.match(journal.body,/noindex,follow/);
+  for(const path of ['/journal/','/en/example/']){
+   const response=await get(path);const doc=parseHTML(response.body).document;
+   assert.equal(doc.querySelectorAll('script[src="/ga4-public.js"]').length,1,path);
+   assert.ok(doc.body.hasAttribute('data-ga4-public'),path);
+  }
+  for(const path of ['/saved/','/en/not-found/','/fa/private-seo-draft/']){
+   const response=await get(path);assert.doesNotMatch(response.body,/ga4-public\\.js|data-ga4-public/,path);
+  }
+  const ga4=await get('/ga4-public.js');assert.equal(ga4.status,200);assert.match(ga4.body,/G-HZW2DQYQKJ/);
+  assert.notEqual((await get('/ga4-public.js','manage.kiankhayat.me')).status,200);
   const sitemapResponse=await get('/sitemap.xml');assert.match(sitemapResponse.headers['content-type'],/^application\/xml/);assert.match(sitemapResponse.body,/https:\/\/blog\.kiankhayat\.me\/en\/example\//);
   assert.match((await get('/rss/en.xml')).body,/<language>en<\/language>/);
   assert.doesNotMatch((await get('/rss/fa.xml')).body,/<item>/);
